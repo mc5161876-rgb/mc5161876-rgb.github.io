@@ -1,590 +1,291 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mario Cervantes</title>
-<meta name="description" content="Mario Cervantes builds AI systems shaped by real work: the Yuba Golf Club member app, a daily construction report workflow, and a desktop app that makes market jargon learnable.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eb8448'/%3E%3Ctext x='32' y='42' font-family='Poppins,Arial,sans-serif' font-size='26' font-weight='700' fill='%23fff' text-anchor='middle'%3EMC%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --cream: #f1ebe1; --cream-2: #ebe2d7; --card: #fcfcf9; --field: #f3f2ef; --line: #e3dacd;
-    --ink: #1c2140; --ink-2: #3a3f5c; --muted: #746d6f;
-    --orange: #eb8448; --orange-hi: #f2955f; --orange-deep: #d9713a; --orange-soft: #fbe3d2;
-    --navy-1: #0b3f92; --navy-2: #00184a; --cyan: #3fc5ff; --cyan-2: #a6e4ff; --cyan-text: #c9ecff;
-    --pill-blue: #b3bdf0; --pill-yellow: #ffe099; --pill-peach: #f9cdb0; --pill-mint: #bfe8d4; --pill-grey: #ecece8;
-    --font: 'Poppins', system-ui, 'Segoe UI', sans-serif;
-    --hud: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
-    --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
-    --cardw: 300px;
-    color-scheme: light;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { font-family: var(--font); background: var(--cream); color: var(--ink); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-  img { max-width: 100%; display: block; }
-  a { color: inherit; }
-  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
-  :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; border-radius: 6px; }
-  .wrap { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
-
-  /* ---------- loader ---------- */
-  .loader { position: fixed; inset: 0; z-index: 100; background: var(--cream); display: grid; place-items: center; transition: opacity .6s ease, visibility .6s; }
-  .loader.done { opacity: 0; visibility: hidden; }
-  .loader-mark { display: grid; grid-auto-flow: column; align-items: center; place-content: center; width: 64px; height: 64px; border-radius: 18px; background: var(--ink); color: #fff; font-weight: 800; font-size: 24px; letter-spacing: -.05em; animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.12); opacity: 1 } }
-
-  /* ---------- nav ---------- */
-  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; justify-content: space-between; align-items: center; padding: 20px 28px; pointer-events: none; }
-  .nav > * { pointer-events: auto; }
-  .logo { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; letter-spacing: -.05em; transition: background .3s, color .3s; }
-  .logo i, .mono-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--orange); margin-left: 1px; transform: translateY(5px); }
-  .logo svg { width: 100%; height: 100%; }
-  body.on-dark .logo { background: #fff; color: var(--ink); }
-  .nav-btns { display: flex; gap: 10px; }
-  .rbtn { width: 42px; height: 42px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(235,132,72,.35); transition: transform .2s, background .2s; }
-  .rbtn:hover { transform: translateY(-2px); background: var(--orange-hi); }
-  .rbtn svg { width: 20px; height: 20px; }
-
-  /* ---------- menu overlay ---------- */
-  .menu { position: fixed; inset: 0; z-index: 70; background: var(--cream); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility .35s; }
-  .menu.open { opacity: 1; visibility: visible; }
-  .menu ul { list-style: none; text-align: center; display: grid; gap: 14px; }
-  .menu a { font-size: clamp(30px, 5vw, 48px); font-weight: 600; text-decoration: none; color: var(--ink); letter-spacing: -.01em; transition: color .2s; }
-  .menu a:hover { color: var(--orange); }
-  .menu small { display: block; margin-top: 28px; color: var(--muted); font-size: 14px; }
-  .menu-close { position: absolute; top: 20px; right: 28px; }
-
-  /* ---------- hero ---------- */
-  .hero { min-height: 100vh; position: relative; display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); align-items: center; gap: 24px; padding: 100px 0 80px 5vw; overflow: hidden; }
-  .hero-copy { position: relative; z-index: 2; max-width: 560px; min-width: 0; }
-  .hero-copy > * { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
-  body.ready .hero-copy > * { opacity: 1; transform: none; }
-  body.ready .hero-copy > :nth-child(2) { transition-delay: .12s; }
-  body.ready .hero-copy > :nth-child(3) { transition-delay: .24s; }
-  .hero h1 { font-size: clamp(40px, 4.5vw, 62px); font-weight: 700; line-height: 1.06; letter-spacing: -.015em; text-wrap: balance; }
-  .hero p { margin-top: 20px; color: var(--muted); font-size: 16px; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 30px; border-radius: 999px; background: var(--orange); color: #fff; font-weight: 600; font-size: 15px; text-decoration: none; box-shadow: 0 10px 24px rgba(235,132,72,.32); transition: transform .2s, background .2s, box-shadow .2s; }
-  .btn:hover { transform: translateY(-2px); background: var(--orange-hi); box-shadow: 0 14px 28px rgba(235,132,72,.38); }
-  .hero-btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
-  .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
-  .btn.ghost:hover { background: var(--ink); color: #fff; }
-
-  /* ---------- intro video ---------- */
-  .intro { padding: 100px 0 110px; }
-  .player { position: relative; margin-top: 34px; border-radius: 24px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; box-shadow: 0 30px 70px rgba(28,33,64,.2); }
-  .player video { width: 100%; height: 100%; display: block; }
-  .player-go { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.35)); transition: opacity .3s; }
-  .player-go span { width: 92px; height: 92px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; box-shadow: 0 14px 30px rgba(235,132,72,.45); transition: transform .2s; }
-  .player-go:hover span { transform: scale(1.06); }
-  .player-go svg { width: 34px; height: 34px; margin-left: 5px; fill: #fff; }
-  .player-go small { position: absolute; right: 18px; bottom: 16px; color: #fff; font-size: 13px; font-weight: 600; background: rgba(0,0,0,.55); padding: 4px 10px; border-radius: 999px; }
-  .player.playing .player-go { opacity: 0; pointer-events: none; }
-  .intro-note { margin-top: 16px; color: var(--muted); font-size: 14px; }
-  .scene { position: relative; z-index: 1; width: 100%; min-width: 0; opacity: 0; transform: translate(60px, -50px) scale(.9) rotate(2.5deg); transition: opacity 1s ease .1s, transform 1.2s cubic-bezier(.2,.7,.2,1) .1s; }
-  body.ready .scene { opacity: 1; transform: none; }
-  .scene-par { transform: translate(var(--px, 0px), var(--py, 0px)); transition: transform .35s ease-out; will-change: transform; }
-  .scene img { width: 100%; animation: float 7s ease-in-out infinite; filter: drop-shadow(0 30px 40px rgba(28,33,64,.12)); }
-  @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
-  .mouse { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 20px; height: 32px; border: 2px solid var(--ink); border-radius: 12px; opacity: .8; }
-  .mouse::after { content: ''; position: absolute; left: 50%; top: 6px; width: 4px; height: 6px; margin-left: -2px; border-radius: 2px; background: var(--ink); animation: wheel 1.6s ease-in-out infinite; }
-  @keyframes wheel { 0% { transform: translateY(0); opacity: 1 } 70% { transform: translateY(10px); opacity: 0 } 100% { opacity: 0 } }
-  .about .mouse { border-color: var(--cyan-2); }
-  .about .mouse::after { background: var(--cyan-2); }
-
-  /* ---------- about / hologram ---------- */
-  .about { position: relative; min-height: 100vh; background: linear-gradient(180deg, var(--navy-1), var(--navy-2)); color: var(--cyan-text); overflow: hidden; display: flex; align-items: center; padding: 110px 0 90px; }
-  .holo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% center; }
-  .about::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--navy-2) 0%, rgba(0,24,74,.92) 22%, rgba(0,24,74,.35) 46%, rgba(0,24,74,0) 62%), linear-gradient(180deg, rgba(0,24,74,.35), rgba(0,24,74,0) 30%, rgba(0,24,74,0) 80%, rgba(0,24,74,.5)); pointer-events: none; }
-  .holo-fx { position: absolute; inset: 0 0 0 40%; pointer-events: none; z-index: 2; overflow: hidden; }
-  .holo-scan { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent 10%, rgba(63,197,255,.55) 50%, transparent 90%); filter: blur(.5px); animation: scan 5.5s linear infinite; }
-  @keyframes scan { 0% { top: -2% } 100% { top: 102% } }
-  .holo-fx i { position: absolute; bottom: -10px; width: 8px; height: 8px; border-radius: 50%; background: rgba(166,228,255,.55); box-shadow: 0 0 10px rgba(63,197,255,.8); animation: rise 9s linear infinite; }
-  .holo-fx i:nth-child(2) { left: 32%; animation-duration: 8s; }
-  .holo-fx i:nth-child(3) { left: 44%; width: 5px; height: 5px; animation-duration: 11s; animation-delay: -3s; }
-  .holo-fx i:nth-child(4) { left: 55%; animation-duration: 9.5s; animation-delay: -6s; }
-  .holo-fx i:nth-child(5) { left: 63%; width: 11px; height: 11px; animation-duration: 13s; animation-delay: -2s; }
-  .holo-fx i:nth-child(6) { left: 72%; width: 6px; height: 6px; animation-duration: 10s; animation-delay: -8s; }
-  .holo-fx i:nth-child(7) { left: 40%; width: 4px; height: 4px; animation-duration: 12s; animation-delay: -5s; }
-  @keyframes rise { 0% { transform: translateY(0); opacity: 0 } 10% { opacity: 1 } 90% { opacity: .6 } 100% { transform: translateY(-105vh); opacity: 0 } }
-
-  .hud { position: relative; z-index: 3; width: min(460px, 100%); background: rgba(3, 30, 96, .55); border: 1px solid rgba(63,197,255,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); padding: 24px 24px 26px; box-shadow: 0 0 0 1px rgba(63,197,255,.12) inset, 0 30px 60px rgba(0,10,40,.45); }
-  .hud::before { content: ''; position: absolute; inset: 6px; border: 1px solid rgba(63,197,255,.22); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); pointer-events: none; }
-  .hud-id { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid rgba(63,197,255,.35); }
-  .hud-avatar { width: 72px; height: 72px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(63,197,255,.7); background: radial-gradient(circle at 50% 35%, rgba(63,197,255,.35), rgba(0,24,74,.2)); box-shadow: 0 0 18px rgba(63,197,255,.35); }
-  .hud-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.4); transform-origin: 50% 18%; }
-  .hud-fields { display: grid; grid-template-columns: repeat(3, auto); gap: 14px; }
-  .hud-fields dt { font-family: var(--hud); font-weight: 600; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
-  .hud-fields dd { font-size: 13px; color: #fff; margin-top: 3px; white-space: nowrap; }
-  .hud-block { margin-top: 20px; }
-  .hud-tab { display: inline-block; font-family: var(--hud); font-weight: 700; font-size: 14px; letter-spacing: .28em; text-transform: uppercase; color: var(--cyan-2); padding: 5px 16px 4px; border: 1px solid rgba(63,197,255,.6); border-bottom: 0; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); background: rgba(63,197,255,.08); }
-  .hud-box { border: 1px solid rgba(63,197,255,.45); padding: 16px 16px 14px; margin-top: -1px; background: rgba(0,24,74,.25); }
-  .skills { list-style: none; display: grid; gap: 10px; }
-  .skills li { display: grid; grid-template-columns: 175px 1fr; align-items: center; gap: 14px; font-size: 13px; color: var(--cyan-text); }
-  .bar { display: block; height: 8px; background: rgba(63,197,255,.16); border: 1px solid rgba(63,197,255,.3); }
-  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2ea8e6, var(--cyan)); box-shadow: 0 0 10px rgba(63,197,255,.55); transition: width 1.3s cubic-bezier(.2,.7,.2,1) .35s; }
-  .hud.in .bar i { width: var(--w); }
-  .about-list { list-style: none; display: grid; gap: 14px; }
-  .about-list li { display: grid; grid-template-columns: 46px 1fr; gap: 14px; align-items: center; font-size: 13px; line-height: 1.55; color: var(--cyan-text); }
-  .about-list li:nth-child(2) { grid-template-columns: 1fr 46px; }
-  .about-list li:nth-child(2) svg { order: 2; }
-  .about-list svg { width: 46px; height: 46px; padding: 9px; border: 1px solid rgba(63,197,255,.5); color: var(--cyan); stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; background: rgba(63,197,255,.08); filter: drop-shadow(0 0 6px rgba(63,197,255,.5)); }
-
-  /* ---------- shared section bits ---------- */
-  .eyebrow { display: inline-flex; align-items: center; gap: 12px; color: var(--orange); font-weight: 600; font-size: 15px; }
-  .eyebrow::before { content: ''; width: 30px; height: 2px; background: var(--orange); }
-  .h2 { font-size: clamp(34px, 5vw, 58px); font-weight: 700; line-height: 1.08; letter-spacing: -.015em; margin-top: 16px; text-wrap: balance; max-width: 12ch; }
-  [data-reveal] { opacity: 0; transform: translateY(26px); transition: opacity .8s ease var(--d, 0s), transform .9s cubic-bezier(.2,.7,.2,1) var(--d, 0s); }
-  [data-reveal].in { opacity: 1; transform: none; }
-
-  /* ---------- portfolio ---------- */
-  .work { padding: 110px 0 80px; }
-  .track { display: flex; gap: 26px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 34px calc(50% - var(--cardw) / 2) 40px; scrollbar-width: none; }
-  .track::-webkit-scrollbar { display: none; }
-  .card { flex: 0 0 var(--cardw); scroll-snap-align: center; background: var(--card); border-radius: 20px; padding: 12px 12px 14px; box-shadow: 0 12px 34px rgba(28,33,64,.09); opacity: .55; transform: scale(.94); transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .5s ease, box-shadow .3s; display: flex; flex-direction: column; }
-  .card.is-active { opacity: 1; transform: scale(1); box-shadow: 0 22px 48px rgba(28,33,64,.14); }
-  .thumb { aspect-ratio: 5 / 4; border-radius: 13px; overflow: hidden; background: #dcd6ca; }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .card h3 { font-size: 18px; font-weight: 600; margin: 15px 4px 0; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 4px 0; }
-  .pill { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--pill-grey); color: var(--ink-2); }
-  .pill.blue { background: var(--pill-blue); } .pill.yellow { background: var(--pill-yellow); } .pill.peach { background: var(--pill-peach); } .pill.mint { background: var(--pill-mint); }
-  .card p { font-size: 13.5px; line-height: 1.55; color: var(--muted); margin: 12px 4px 18px; flex: 1; }
-  .card .btn { justify-content: center; padding: 12px 20px; font-size: 14px; box-shadow: none; }
-  .card:not(.is-active) .btn { background: #e9c8ad; }
-  .arrows { display: flex; justify-content: center; gap: 22px; margin-top: 2px; }
-  .arrow { width: 46px; height: 46px; border-radius: 50%; background: var(--orange); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 18px rgba(235,132,72,.35); transition: transform .2s, background .2s; }
-  .arrow:hover { transform: translateY(-2px); background: var(--orange-hi); }
-  .arrow svg { width: 20px; height: 20px; }
-  .arrow.prev svg { transform: rotate(180deg); }
-
-  /* ---------- detail sheet ---------- */
-  .sheet { position: fixed; inset: 0; z-index: 80; background: rgba(28,33,64,.45); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); display: grid; place-items: center; padding: 24px; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s; }
-  .sheet.open { opacity: 1; visibility: visible; }
-  .sheet-in { position: relative; width: min(880px, 100%); max-height: 88vh; overflow: auto; background: #fff; border-radius: 24px; padding: 34px 38px 38px; transform: translateY(24px) scale(.98); transition: transform .35s cubic-bezier(.2,.7,.2,1); }
-  .sheet.open .sheet-in { transform: none; }
-  .sheet-close { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; border-radius: 50%; background: var(--field); display: grid; place-items: center; color: var(--ink); }
-  .sheet-close:hover { background: var(--orange-soft); }
-  .sheet h3 { font-size: clamp(26px, 3.4vw, 36px); font-weight: 700; letter-spacing: -.01em; margin-top: 8px; }
-  .how { display: inline-block; font-family: var(--mono); font-size: 12px; color: var(--ink-2); background: var(--cream); border-radius: 10px; padding: 8px 12px; margin-top: 14px; line-height: 1.5; }
-  .art { margin-top: 22px; border-radius: 16px; overflow: hidden; background: var(--cream); }
-  .art img { width: 100%; }
-  .art.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: none; }
-  .art.strip img { aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; }
-  .secs { display: grid; gap: 18px; margin-top: 26px; }
-  .secs h4 { font-size: 15px; font-weight: 600; color: var(--orange-deep); margin-bottom: 6px; }
-  .secs p { font-size: 14.5px; line-height: 1.7; color: var(--ink-2); max-width: 70ch; }
-  .sheet-link { margin-top: 26px; }
-  .sheet-link[hidden] { display: none; }
-
-  /* ---------- contact ---------- */
-  .contact { background: var(--cream-2); padding: 100px 0 40px; }
-  .contact-grid { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 48px; align-items: end; margin-top: 30px; }
-  .form { background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 16px 40px rgba(28,33,64,.08); }
-  .field { display: block; background: var(--field); border-radius: 12px; padding: 10px 14px 9px; margin-bottom: 12px; border: 1px solid transparent; transition: border-color .2s, background .2s; }
-  .field:focus-within { border-color: var(--orange); background: #fff; }
-  .field span { display: block; font-size: 12px; color: var(--muted); }
-  .field input, .field textarea { width: 100%; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink); padding: 4px 0 2px; outline: none; resize: vertical; }
-  .field textarea { min-height: 190px; }
-  .form-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 6px; }
-  .social { display: flex; gap: 14px; }
-  .social a { color: var(--ink-2); display: grid; place-items: center; width: 30px; height: 30px; transition: color .2s, transform .2s; }
-  .social a:hover { color: var(--orange); transform: translateY(-2px); }
-  .social svg { width: 22px; height: 22px; }
-  .form .btn { padding: 12px 26px; font-size: 14px; }
-  .form-note { font-size: 12px; color: var(--muted); margin-top: 12px; text-align: right; }
-  .figure { position: relative; height: 520px; cursor: pointer; }
-  .boxes { position: absolute; right: 0; bottom: 18px; width: min(66%, 520px); }
-  .person { position: absolute; left: 4%; bottom: 0; width: min(52%, 360px); aspect-ratio: 614 / 889; }
-  .person img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; mask-image: linear-gradient(180deg, #000 74%, transparent 98%); -webkit-mask-image: linear-gradient(180deg, #000 74%, transparent 98%); transition: opacity 1.4s ease, transform 1.6s cubic-bezier(.2,.7,.2,1); }
-  .person .real { opacity: 0; transform: scale(1.06) translateY(10px); }
-  .figure.is-real .real { opacity: 1; transform: none; }
-  .figure.is-real .toon { opacity: 0; transform: scale(.98); }
-  .fig-dot { position: absolute; left: 50%; bottom: -26px; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); transform: translateX(-50%); box-shadow: 0 0 0 0 rgba(235,132,72,.5); animation: ping 2.2s ease-out infinite; }
-  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(235,132,72,.5) } 100% { box-shadow: 0 0 0 14px rgba(235,132,72,0) } }
-  .fig-hint { position: absolute; left: 50%; bottom: -50px; transform: translateX(-50%); font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .footer { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; margin-top: 90px; font-size: 13px; color: var(--muted); }
-  .footer a { text-decoration: none; }
-  .footer a:hover { color: var(--orange); }
-
-  /* ---------- responsive ---------- */
-  @media (max-width: 960px) {
-    .hero { grid-template-columns: 1fr; padding: 110px 24px 90px; gap: 10px; text-align: left; }
-    .scene { width: min(100%, 640px); margin: 10px auto 0; }
-    .contact-grid { grid-template-columns: 1fr; }
-    .figure { height: 440px; max-width: 560px; }
-    .about::after { background: linear-gradient(180deg, rgba(0,24,74,.85) 0%, rgba(0,24,74,.75) 60%, rgba(0,24,74,.5) 100%); }
-    .holo-img { object-position: 60% center; }
-    .holo-fx { inset: 0; }
-  }
-  @media (max-width: 560px) {
-    :root { --cardw: 78vw; }
-    .wrap { width: calc(100% - 36px); }
-    .nav { padding: 16px 18px; }
-    .hud { padding: 18px 16px 20px; }
-    .hud-fields { grid-template-columns: 1fr 1fr; }
-    .skills li { grid-template-columns: 1fr; gap: 6px; }
-    .sheet-in { padding: 26px 20px 28px; }
-    .figure { height: 360px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-    [data-reveal], .scene, .hero-copy > * { opacity: 1; transform: none; }
-    .hud .bar i { width: var(--w); }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mario Cervantes — AI tools for small businesses in Austin, TX</title>
+  <meta name="description" content="I’m Mario Cervantes. I build AI tools for small businesses. See how I ran my fence rental business, used AI to draft jobsite reports, and built a golf app.">
+  <link rel="canonical" href="https://mc5161876-rgb.github.io/">
+  <meta name="theme-color" content="#fbf5ea">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Mario Cervantes — AI tools for small businesses">
+  <meta property="og:description" content="I ran a temporary fencing business in Northern California. See how I used AI on the job and what I’ve built since.">
+  <meta property="og:url" content="https://mc5161876-rgb.github.io/">
+  <meta property="og:image" content="https://mc5161876-rgb.github.io/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mario Cervantes, Austin, Texas, beside an illustration of the Austin skyline.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/monogram.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
 </head>
-<body>
-
-<div class="loader" id="loader" aria-hidden="true">
-  <div class="loader-mark">MC<i class="mono-dot"></i></div>
-</div>
-
-<header class="nav">
-  <a class="logo" href="#top" aria-label="Mario Cervantes — home">
-    <span>MC</span><i></i>
-  </a>
-  <div class="nav-btns">
-    <a class="rbtn" href="https://github.com/mc5161876-rgb" target="_blank" rel="noopener" aria-label="GitHub">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
-    </a>
-    <button class="rbtn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-  </div>
-</header>
-
-<nav class="menu" id="menu" aria-label="Site menu">
-  <button class="rbtn menu-close" id="menuClose" aria-label="Close menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <ul>
-    <li><a href="#top">Home</a></li>
-    <li><a href="#intro">Intro video</a></li>
-    <li><a href="#about">About</a></li>
-    <li><a href="#work">Portfolio</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><small>mc5161876@gmail.com</small></li>
-  </ul>
-</nav>
-
-<main id="top">
-  <!-- ============ HERO ============ -->
-  <section class="hero" aria-label="Intro">
-    <div class="hero-copy">
-      <h1>Hi, my<br>name is Mario.</h1>
-      <p>I build AI systems shaped by real work.</p>
-      <div class="hero-btns"><a class="btn" href="#contact">Get in touch</a><a class="btn ghost" href="#intro"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Watch the 30-sec intro</a></div>
+<body id="top">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mark" viewBox="0 0 83 38"><path fill="currentColor" d="M0 36 6 2h8.6l6.1 17.5L33.1 2H42l-6 34h-9l3.2-18.1-9.7 13.3h-4.1L11.6 18 8.4 36z"/><path fill="currentColor" d="M65 23.6c-2.1 3.3-5.2 5.1-9 5.1-5.1 0-8.3-4-7.2-10.1 1-5.6 5.3-9.6 10.7-9.6 3.9 0 6 1.7 7.4 5L75 9.9C72.6 4 67.9 1.2 60.4 1.2c-10.8 0-19.3 7.4-21 17.6-1.8 10.6 4.9 18 15.6 18 7.2 0 12.7-3.1 16.7-8.5z"/><circle fill="#ff5716" cx="77" cy="31.5" r="5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6.5-6.5L19 12l-6.5 6.5"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 4.7-6.7 11-8 12-1.3-1-8-7.3-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.75"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.8a1 1 0 0 1 1.5-.86l12 7.2a1 1 0 0 1 0 1.72l-12 7.2a1 1 0 0 1-1.5-.86z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="container bar">
+      <a class="brand" href="#top" aria-label="Mario Cervantes home"><svg aria-hidden="true"><use href="#mark"/></svg></a>
+      <nav aria-label="Main">
+        <a href="#work">Work</a>
+        <a href="#about">About</a>
+        <a class="github" href="https://github.com/mc5161876-rgb" target="_blank" rel="noopener">GitHub <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+        <a class="pill contact-link" href="#contact">Get in touch <svg class="icon" aria-hidden="true"><use href="#mail"/></svg></a>
+      </nav>
     </div>
-    <div class="scene" id="scene">
-      <div class="scene-par" id="scenePar">
-        <img src="assets/hero-scene.webp" alt="3D illustration of Mario waving from a desk with two monitors of code, a pinboard, and a potted plant" fetchpriority="high">
-      </div>
-    </div>
-    <div class="mouse" aria-hidden="true"></div>
-  </section>
-
-  <!-- ============ INTRO VIDEO ============ -->
-  <section class="intro" id="intro" aria-label="30-second intro video">
-    <div class="wrap">
-      <div class="eyebrow" data-reveal>30-second intro</div>
-      <h2 class="h2" data-reveal style="--d:.08s">What I build, in 30 seconds</h2>
-      <div class="player" id="player" data-reveal style="--d:.14s">
-        <video id="introVideo" src="assets/intro.mp4" poster="assets/intro-poster.jpg" playsinline preload="metadata"></video>
-        <button class="player-go" id="playerGo" aria-label="Play the intro video"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><small>0:30 · sound on</small></button>
-      </div>
-      <p class="intro-note" data-reveal style="--d:.2s">Motion graphics and soundtrack built in code, start to finish.</p>
-    </div>
-  </section>
-
-  <!-- ============ ABOUT / HOLOGRAM ============ -->
-  <section class="about" id="about" aria-label="About Mario">
-    <img class="holo-img" src="assets/holo-scene.webp" alt="">
-    <div class="holo-fx" aria-hidden="true"><div class="holo-scan"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="wrap">
-      <aside class="hud" data-reveal>
-        <div class="hud-id">
-          <div class="hud-avatar"><img src="assets/bust3d.webp" alt=""></div>
-          <dl class="hud-fields">
-            <div><dt>Name</dt><dd>Mario Cervantes</dd></div>
-            <div><dt>Based</dt><dd>California</dd></div>
-            <div><dt>Focus</dt><dd>AI systems</dd></div>
-          </dl>
-        </div>
-        <div class="hud-block">
-          <div class="hud-tab">Skills</div>
-          <div class="hud-box">
-            <ul class="skills">
-              <li><span>AI agents &amp; automation</span><b class="bar"><i style="--w:92%"></i></b></li>
-              <li><span>Claude Code / Codex workflows</span><b class="bar"><i style="--w:88%"></i></b></li>
-              <li><span>Python &amp; data pipelines</span><b class="bar"><i style="--w:74%"></i></b></li>
-              <li><span>JavaScript &amp; web UI</span><b class="bar"><i style="--w:72%"></i></b></li>
-              <li><span>Shipping desktop apps</span><b class="bar"><i style="--w:64%"></i></b></li>
-              <li><span>Field operations</span><b class="bar"><i style="--w:90%"></i></b></li>
-            </ul>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="name">
+      <div class="container">
+        <div class="bio">
+          <div class="location"><svg class="icon" aria-hidden="true"><use href="#pin"/></svg>Austin, Texas</div>
+          <h1 id="name">Mario<br>Cervantes<span class="dot">.</span></h1>
+          <p>I build AI tools for small businesses. I used them to run my own fencing company in Northern California.</p>
+          <div class="actions">
+            <a class="pill primary" href="#work">View my work <svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a class="intro-link" href="#intro"><span class="play"><svg class="icon" aria-hidden="true"><use href="#play"/></svg></span>Watch intro <span class="duration">0:30</span></a>
           </div>
         </div>
-        <div class="hud-block">
-          <div class="hud-tab">About</div>
-          <div class="hud-box">
-            <ul class="about-list">
-              <li><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 6H5v14h14V6h-2M8 12h8M8 16h5"/></svg><p>Started in construction field operations: daily reports, site photos, and the paperwork every job owes at the end of a shift.</p></li>
-              <li><p>Taught himself to build with AI tools and turned that paperwork into his first working system. Then kept going: a desktop app, a golf club's member app, and a small video business.</p><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8zM4 3l.6 1.4L6 5l-1.4.6L4 7l-.6-1.4L2 5l1.4-.6z"/></svg></li>
-              <li><svg viewBox="0 0 24 24"><path d="M5 19l3-3M14 4c2.5-2 6-2 6-2s0 3.5-2 6l-6 6-4-4zM7 13l-3.5 1L6 10.5M11 17l-1 3.5L13.5 18M15 9a1 1 0 100-2 1 1 0 000 2z"/></svg><p>Now looking for an entry-level role on a team that builds with AI every day. Human-gated, self-correcting systems are the specialty.</p></li>
-            </ul>
-          </div>
-        </div>
-      </aside>
-    </div>
-    <div class="mouse" aria-hidden="true"></div>
-  </section>
+      </div>
+      <picture class="landscape">
+        <source media="(max-width: 640px)" srcset="assets/austin-small.webp 820w, assets/austin.webp 1536w" sizes="100vw">
+        <img src="assets/austin.webp" width="1536" height="1024" fetchpriority="high" alt="An orange kayak on Lady Bird Lake below the Austin skyline.">
+      </picture>
+    </section>
 
-  <!-- ============ PORTFOLIO ============ -->
-  <section class="work" id="work" aria-label="Portfolio">
-    <div class="wrap">
-      <div class="eyebrow" data-reveal>Portfolio</div>
-      <h2 class="h2" data-reveal style="--d:.08s">Some things I've worked on</h2>
-    </div>
-    <div class="track" id="track" data-reveal style="--d:.16s"></div>
-    <div class="arrows" data-reveal style="--d:.2s">
-      <button class="arrow prev" id="prev" aria-label="Previous project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-      <button class="arrow next" id="next" aria-label="Next project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    </div>
-  </section>
-
-  <!-- ============ CONTACT ============ -->
-  <section class="contact" id="contact" aria-label="Contact">
-    <div class="wrap">
-      <div class="eyebrow" data-reveal>Say hello 👋</div>
-      <h2 class="h2" data-reveal style="--d:.08s">Contact me</h2>
-      <div class="contact-grid">
-        <form class="form" id="form" data-reveal style="--d:.14s">
-          <label class="field"><span>Name</span><input type="text" name="name" id="fName" autocomplete="name" required></label>
-          <label class="field"><span>Email</span><input type="email" name="email" id="fEmail" autocomplete="email" required></label>
-          <label class="field"><span>Message</span><textarea name="message" id="fMsg" required></textarea></label>
-          <div class="form-row">
-            <div class="social">
-              <a href="https://github.com/mc5161876-rgb" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg></a>
-              <a href="mailto:mc5161876@gmail.com" aria-label="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></a>
+    <section id="work" class="container section" aria-labelledby="work-title">
+      <div class="section-head">
+        <h2 id="work-title">Selected work</h2>
+        <button type="button" class="text-link toggle-projects" hidden aria-expanded="false" aria-controls="projects">
+          <span>View all projects</span> <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
+      </div>
+      <ul id="projects" class="projects">
+        <li class="feature">
+          <a class="project" href="#fence-rentals">
+            <div class="cover"><img width="1280" height="960" src="assets/fence-install.webp" alt="My crew moving a temporary chain-link panel into place with a forklift"></div>
+            <div class="project-copy">
+              <span class="category">Small business · Yuba City, CA</span>
+              <h3>North Valley Barricade and Fencing</h3>
+              <p>I bought 3,000 feet of temporary fencing from a company that was closing. I took over the rental contracts, found new customers, and ran each job from the first quote through pickup and billing.</p>
+              <span class="text-link">Read the story <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></span>
             </div>
-            <button class="btn" type="submit">Submit</button>
+            <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+          </a>
+        </li>
+        <li><a class="project" href="#daily-reports">
+          <div class="cover"><img width="960" height="640" src="assets/report.webp" alt=""></div>
+          <div class="project-copy">
+            <span class="category">AI workflow</span>
+            <h3>Jobsite reports</h3>
+            <p>I taught my coworkers at Newland how to file daily reports online. Try checking a sample AI draft against the field notes.</p>
           </div>
-          <div class="form-note">Opens your email app with the message filled in.</div>
-        </form>
-        <div class="figure" id="figure" data-reveal style="--d:.2s" title="Click to switch between the 3D me and the real me">
-          <img class="boxes" src="assets/boxes.webp" alt="">
-          <div class="person">
-            <img class="toon" src="assets/bust3d.webp" alt="3D cartoon version of Mario">
-            <img class="real" src="assets/bust-real.webp" alt="Mario Cervantes">
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+        </a></li>
+        <li><a class="project" href="#golf-app">
+          <div class="cover golf-cover"><img width="960" height="640" src="assets/golf.webp" alt=""><img class="app-preview" width="720" height="1558" loading="lazy" src="assets/yuba-play.jpg" alt="Hole 9 in the app"></div>
+          <div class="project-copy">
+            <span class="category">Mobile app</span>
+            <h3>Yuba Golf Club</h3>
+            <p>An illustrated yardage book that grew into a scoring app golfers can use without cell service.</p>
           </div>
-          <span class="fig-dot" aria-hidden="true"></span>
-          <span class="fig-hint" aria-hidden="true">Tap to switch</span>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+        </a></li>
+        <li class="extra"><a class="project" href="#local-sites">
+          <div class="project-copy"><span class="category">Web design</span>
+            <h3>Austin small business sites</h3><p>Website concepts that make it easier to ask for an estimate, book a lesson, or plan a visit.</p>
+          </div>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+        </a></li>
+        <li class="extra"><a class="project" href="#tickerscope">
+          <div class="project-copy"><span class="category">Desktop app</span>
+            <h3>TickerScope</h3><p>Financial reports with explanations right next to the numbers I was trying to understand.</p>
+          </div>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+        </a></li>
+        <li class="extra"><a class="project" href="#listing-films">
+          <div class="project-copy"><span class="category">Real estate</span>
+            <h3>Listing Films</h3><p>A property tour made from listing photos, with a website you can scroll through at your own pace.</p>
+          </div>
+          <svg class="icon project-arrow" aria-hidden="true"><use href="#external"/></svg>
+        </a></li>
+      </ul>
+    </section>
+    <section class="container section about" id="about" aria-labelledby="about-title">
+      <div class="profile">
+        <div class="portrait"><img loading="lazy" src="assets/bust-real.webp" width="1228" height="1778" alt="Mario Cervantes"></div>
+        <h2 id="about-title">About me</h2>
+      </div>
+      <div class="story">
+        <p>I got my start on a construction crew in Northern California. I later moved into the office at Newland Entities and ran my own temporary fencing business, <a class="inline-link" href="#fence-rentals">North Valley Barricade and Fencing</a>.</p>
+        <p>I taught myself to build with AI while juggling both jobs. At Newland, I built a tool that sifted through bid listings for work our crews could do, like paving and trenching. I figure it saved me an hour or two on the days I used it.</p>
+        <p>I play golf every chance I get. I wanted to check the distance to the green on my phone, so I made myself a yardage book for a course back home. That turned into the <a href="#golf-app" class="inline-link">Yuba Golf Club app</a>.</p>
+        <p>I recently moved to Austin and accepted a job at Tesla. On the side, I’m using Codex to <a href="#local-sites" class="inline-link">prototype websites for local businesses</a>.</p>
+      </div>
+    </section>
+  </main>
+  <footer id="contact">
+    <div class="container">
+      <div class="contact-body">
+        <h2>Get in touch</h2>
+        <p>Run a small business? Tell me about a task you’d like to spend less time on.</p>
+        <div class="address">
+          <a href="mailto:mc5161876@gmail.com" id="email">mc5161876@gmail.com</a>
+          <button type="button" data-copy="email" aria-label="Copy email address" title="Copy email address" hidden><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+          <span role="status"></span>
         </div>
       </div>
-      <footer class="footer">
-        <span>© Mario Cervantes 2026</span>
-        <a href="mailto:mc5161876@gmail.com">mc5161876@gmail.com</a>
-        <a href="https://github.com/mc5161876-rgb" target="_blank" rel="noopener">GitHub</a>
-      </footer>
+      <div class="end">
+        <span>© 2026 Mario Cervantes</span>
+        <a href="https://github.com/mc5161876-rgb" target="_blank" rel="noopener">GitHub <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+        <a href="#top">Back to top <svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
     </div>
-  </section>
-</main>
+  </footer>
 
-<!-- ============ DETAIL SHEET ============ -->
-<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="dtitle">
-  <div class="sheet-in">
-    <button class="sheet-close" id="dclose" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="eyebrow" id="dkicker"></div>
-    <h3 id="dtitle"></h3>
-    <div class="how" id="dhow"></div>
-    <div class="art" id="dart"></div>
-    <div class="secs" id="dsecs"></div>
-    <a class="btn sheet-link" id="dlink" target="_blank" rel="noopener" hidden></a>
+  <!-- Hash links also reach each article without JavaScript. The enhanced view moves
+       the requested article into a native dialog and returns it on close. -->
+  <dialog id="reader" aria-labelledby="reader-title">
+    <div class="reader-bar">
+      <span id="reader-title" class="eyebrow"></span>
+      <button type="button" class="round" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="reader-body"></div>
+  </dialog>
+  <div id="articles">
+    <article id="intro" class="detail" data-heading="30-second intro">
+      <video aria-label="Mario Cervantes, a 30-second introduction with text and instrumental music" controls playsinline preload="none" poster="assets/intro-poster.jpg" src="assets/intro.mp4">
+        <a href="assets/intro.mp4">Download the introduction</a>
+      </video>
+      <details class="transcript">
+        <summary>Read the transcript</summary>
+        <p>Instrumental music plays. The text introduces Mario Cervantes, Austin, Texas. AI tools for small businesses.</p>
+        <p>North Valley Barricade and Fencing. I ran my own fence rental business. I handled bids, contracts, crew scheduling, and billing. I used AI to find new jobs, draft proposals, and keep up with customer emails. The video shows my crew installing a fence.</p>
+        <p>After a day on site, I still had a report to write. I had handwritten notes and photos. An AI agent drafted it. I checked it before signing. A sample report shows four crew members, a 7 am start, two loads of gravel, and a question about the length of a rain delay.</p>
+        <p>I also built an app for golfers. GPS yardages on all 18 holes. Scores save offline. Mario Cervantes, mc5161876@gmail.com.</p>
+      </details>
+    </article>
+    <article id="daily-reports" class="detail" data-heading="AI workflow · Construction">
+      <h2>Jobsite reports</h2>
+      <p>At Newland Entities, I helped move daily reports from paper to an online system. I showed my coworkers how to fill out and submit a report.</p>
+      <p>For my own reports, I set up an AI agent to turn handwritten notes and jobsite photos into a first draft. Before signing, I checked crew hours, quantities, and delays against the originals.</p>
+      <section class="demo steps" aria-labelledby="demo-title">
+        <h3 id="demo-title">Review a sample report</h3>
+        <p class="aside">What’s missing from these fictional field notes? Read the AI draft, then see how I checked the answer.</p>
+        <div class="switcher" role="group" aria-label="Stage of the report" hidden>
+          <button aria-controls="notes">Field notes</button>
+          <button aria-controls="draft">AI draft</button>
+          <button aria-controls="review">My review</button>
+        </div>
+        <div class="samples" aria-live="polite">
+          <section id="notes">
+            <h4>From my notebook</h4>
+            <blockquote>“7 am, crew of 4. Two loads of gravel delivered. Rain delay after lunch.”</blockquote>
+          </section>
+          <section id="draft">
+            <h4>Daily report draft</h4>
+            <p>Four crew members started at 7 am. Two loads of gravel arrived. Rain stopped work after lunch.</p>
+            <p><strong>Missing detail</strong> · How long was the delay?</p>
+          </section>
+          <section id="review">
+            <h4>Check the original times</h4>
+            <p>The crew log shows work stopped at 1:10 pm and resumed at 1:45 pm. I can now add a <strong>35-minute rain delay</strong> to the report.</p>
+          </section>
+        </div>
+      </section>
+      <details class="resource">
+        <summary>A prompt to try with your own notes</summary>
+        <p id="prompt">Use only the notes below to draft a daily construction report. Group facts under crew, work completed, equipment, deliveries, and delays. Keep all dates, times, quantities, and units as written. List any gaps or conflicting details as questions for me. Leave the report unsigned for review.</p>
+        <p class="aside">Remove private details before pasting any notes.</p>
+        <button class="text-link" data-copy="prompt" hidden>Copy prompt <svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        <span role="status"></span>
+      </details>
+    </article>
+    <article id="golf-app" class="detail" data-heading="Mobile app · Golf">
+      <h2>Yuba Golf Club</h2>
+      <p>I play golf whenever I can. I wanted to know the distance to the green from wherever my ball landed, so I used AI coding tools to build a yardage book for a course I play in Northern California.</p>
+      <p>The early yardages were off. I built a 3D model of the course to improve them and added illustrations for all 18 holes. Today the app also tracks group scores and calculates Stableford points.</p>
+      <figure class="phones">
+        <img loading="lazy" src="assets/yuba-home.jpg" alt="Yuba member home screen with a round in progress" width="720" height="1558">
+        <img loading="lazy" src="assets/yuba-play.jpg" alt="Hole 9 with distances from the player to the fairway and green" width="720" height="1558">
+      </figure>
+      <h3>When the signal drops</h3>
+      <p>A bad connection shouldn’t cost someone a scorecard. The app saves scores on the phone first, then syncs them when service returns. Members can play a round right in their browser.</p>
+    </article>
+    <article id="fence-rentals" class="detail" data-heading="Small business · Yuba City, CA">
+      <h2>North Valley Barricade and Fencing</h2>
+      <p>While I was working in construction, a local fence company was closing. There were only a couple of places left to rent temporary fencing, so I bought 3,000 feet of panels and took over the existing rentals.</p>
+      <p>Within four months, the rentals had covered what I paid for the fence. The work also kept the crew busy between construction jobs.</p>
+      <figure class="installation">
+        <video controls muted playsinline preload="none" poster="assets/fence-crew.webp" src="assets/fence-install.mp4" aria-label="Eight seconds of silent footage of my crew setting chain-link panels beside a forklift"></video>
+        <figcaption>My crew setting up a fence line in Northern California. GoPro footage, April 2025.</figcaption>
+      </figure>
+      <h3>What it took to run a rental</h3>
+      <p>I found new jobs, put together bids, and handled contracts. I built the company website so contractors could tell me where they needed fencing, how much, and for how long. If they didn’t know the footage, they could describe the job instead.</p>
+      <p>Once a customer signed, I scheduled the crew for delivery and setup. I kept the books, sent monthly invoices, and arranged pickup when the job was done.</p>
+      <a class="text-link" href="https://northvalleybarricade.com/" target="_blank" rel="noopener">Visit the business website <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      <h3>Where AI helped</h3>
+      <p>I used AI to draft proposals and customer emails and to help with monthly billing. I also set up an agent to find nearby construction projects and identify the contractors bidding on them.</p>
+      <p>I wrote the email the agent would use to introduce the business. A script flagged repeat contacts about the same job, projects outside our service area, and names that didn’t match the original listing. I reviewed the list and handled pricing myself.</p>
+      <section class="demo" aria-labelledby="name-test">
+        <h3 id="name-test">Try the project name check</h3>
+        <p>One rule lets the agent shorten a title but stops it from adding words. Here’s a fictional listing.</p>
+        <p class="example-name"><strong id="source-title">Oak Park School Renovation</strong></p>
+        <div id="name-demo" hidden>
+          <label for="short-name">Name in the draft email</label>
+          <input id="short-name" type="text" value="Oak Park School Expansion" maxlength="60" spellcheck="false" autocomplete="off">
+          <div class="examples">
+            <button type="button" data-name="Oak Park School">Try a shorter name</button>
+            <button type="button" data-name="Oak Park School Expansion">Add a new word</button>
+          </div>
+          <p id="result" role="status"></p>
+        </div>
+        <noscript>“Oak Park School” passes this check. “Oak Park School Expansion” adds a word that wasn’t in the listing.</noscript>
+      </section>
+      <p class="aside">This example runs in your browser. It doesn’t look up contacts or send anything.</p>
+    </article>
+    <article id="local-sites" class="detail" data-heading="Web design · Austin">
+      <h2>Austin small business sites</h2>
+      <p>I’ve been building website concepts for independent businesses around Austin. I pick one thing a customer needs to do on their phone, like request a flooring quote, and design the page around it.</p>
+      <p>A flooring contractor needs the size of the room. The customer might only know how long the walls are. Here’s a small version of the tool I prototyped to get them both to the same starting point.</p>
+      <section class="demo" id="flooring" aria-labelledby="estimate-title" hidden>
+        <h3 id="estimate-title">Try a room estimate</h3>
+        <p class="aside">Enter the dimensions of one rectangular room.</p>
+        <div class="dimensions">
+          <label>Length (ft)<input type="number" inputmode="decimal" value="12" step="0.01" min="0.1" max="1000" required></label>
+          <label>Width (ft)<input type="number" inputmode="decimal" value="14" step="0.01" min="0.1" max="1000" required></label>
+        </div>
+        <p id="request" aria-live="polite"></p>
+        <button class="text-link" data-copy="request" hidden>Copy request <svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        <span role="status"></span>
+      </section>
+      <p class="aside">These are independent design concepts. No request is sent.</p>
+    </article>
+    <article id="tickerscope" class="detail" data-heading="Desktop app · Personal project">
+      <h2>TickerScope</h2>
+      <p>When I started learning about investing, I kept opening new tabs just to understand the terms on a chart. I wanted to be able to read an earnings report without losing my place.</p>
+      <img class="still" src="assets/tickerscope-segments.jpg" width="1280" height="800" loading="lazy" alt="A company report inside TickerScope">
+      <p>I built a desktop app that brings public company filings and market data together. I can look up a ticker, compare revenue and cash flow over time, and read plain-English explanations next to the numbers.</p>
+      <a class="text-link" href="https://github.com/mc5161876-rgb/tickerscope" target="_blank" rel="noopener">See TickerScope on GitHub <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+    </article>
+    <article id="listing-films" class="detail" data-heading="Real estate · Past project">
+      <h2>Listing Films</h2>
+      <p>I wanted to see how much of the feel of walking through a home I could capture using only the listing photos.</p>
+      <p>I planned the camera movement for each photo, used an image-to-video model to make the clips, and edited them into a tour. I checked each shot against the original because even a small change to a room could give a buyer the wrong impression.</p>
+      <p>I built a property page where scrolling controls the pace of the tour.</p>
+      <a class="text-link" href="https://listingfilms1.netlify.app/" target="_blank" rel="noopener">Visit Listing Films <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+    </article>
+    <a href="#work" class="text-link">Back to projects</a>
   </div>
-</div>
-
-<script>
-  const PROJECTS = [
-    {
-      name: 'Yuba Golf Club app',
-      kicker: 'Now launching',
-      short: 'The member app for a real golf club: GPS yardages, live group scoring, Stableford games and club leaderboards. Members have used it since September 2026.',
-      tags: [['Mobile web app','blue'],['Built with AI','peach'],['GPS','mint'],['Business','']],
-      thumb: 'assets/yuba-clubhouse.jpg',
-      art: { strip: ['assets/yuba-home.jpg','assets/yuba-play.jpg','assets/yuba-boards.jpg'] },
-      how: 'Illustrated course + phone GPS → yardages · live group scoring · games that score themselves · club boards · works offline',
-      secs: [
-        ['What it is', 'The member app for Yuba Golf Club in Marysville, California. Open it on the course and you get GPS yardages to the front, middle and back of every green, live scoring for your whole group, Stableford games that score themselves, and club leaderboards for the month. Members have been using it since September 2026.'],
-        ['How it works', 'It runs in the phone\u2019s browser, so there is nothing to download from an app store. All 18 holes have illustrated aerial art built from public aerial imagery and survey data, and the yardages come from the phone\u2019s GPS. Scores save on the phone first and back up when there is signal, because a golf course does not always have service. I built it with AI coding tools: 295 commits in 10 weeks, and more than 1,200 automated tests check every change before it goes live.'],
-        ['Why I made it', 'Golf is a huge hobby of mine, and I play every chance I get. This started as an AI-built yardage book for this course and grew into a full app for the club\u2019s members. Now I\u2019m turning it into a business: each private club gets its own version of the app, with its own course and its own games.'],
-      ],
-    },
-    {
-      name: 'CDR Reports',
-      kicker: 'Construction operations',
-      short: 'Daily construction reports through an AI-assisted workflow. Notes and photos go in, a reviewed report comes out the same day.',
-      tags: [['AI agent','peach'],['Automation','yellow'],['Construction','']],
-      thumb: 'assets/cdr-flow.jpg',
-      art: { img: 'assets/cdr-flow.jpg' },
-      how: 'Capture → assemble → format → human signs — nothing ships without a signature',
-      secs: [
-        ['What it is', 'Daily construction reports — the paperwork every job site owes at the end of every shift — produced through an AI-assisted workflow instead of pen and paper. Rough field notes and site photos go in; a clean, reviewed, submitted report comes out the same day.'],
-        ['How it works', 'Through the day I write rough notes in a notebook and shoot site photos and video. At the end of the day it all goes to my AI agent, which refines the writing and uploads everything into our reporting software. I review the finished report and submit it — the human review at the end is there on purpose.'],
-        ['Why I made it', 'At my current job with Newland Entities, I was asked to spend the duration of a project on site, recording what was happening and submitting daily reports — everything on that job needed to be documented. Before me, the company did this on pen and paper. I found software that let us do the reports online, then started layering AI on top of it — and the workflow turned into cleaner documentation in a fraction of the time.'],
-      ],
-    },
-    {
-      name: 'TickerScope',
-      kicker: 'Desktop app',
-      short: 'A desktop app that makes market jargon learnable. Type a ticker, get a one-page report with every number explained in plain English.',
-      tags: [['Desktop app','blue'],['SEC data','mint'],['Windows + macOS','']],
-      thumb: 'assets/tickerscope.jpg',
-      art: { img: 'assets/tickerscope.jpg' },
-      how: 'SEC filings + market data → charts with plain-English explanations · Windows + macOS',
-      secs: [
-        ['What it is', 'A desktop app that makes the market’s foreign language learnable. EBITDA, free cash flow, P/E — investing has a vocabulary that locks normal people out. TickerScope translates it: type a ticker, get a one-page report where every number is explained in plain English, right where you’re looking at it.'],
-        ['How it works', 'SEC filings are parsed and joined with live market data. Derived metrics like EBITDA and free cash flow are computed from the raw statements — not copied from a website — and every chart carries an explanation of what the number means and why it matters. It ships as a real installable desktop app for Windows and macOS.'],
-        ['Why I made it', 'Investing has become a huge hobby of mine over the past year and a half. The technical language around it felt insurmountable at first — not to mention the first time you look at a chart — but I learned that none of the concepts are actually that complex. It’s just that the language people in that field use to describe them is unnecessarily complicated. That’s why I made TickerScope: it lets you do deep research on companies with ease, without googling every term or getting scared off thinking you’re not smart enough to invest at a high level. I use it myself constantly — I’m still a new investor, and it’s how I’m building the depth to do real deep dives on companies.'],
-      ],
-    },
-    {
-      name: 'Listing Films',
-      kicker: 'Small business',
-      short: 'Cinematic tour films for real estate listings, made from the agent’s own photos. Each one ships with a scroll-through property site.',
-      tags: [['AI video','peach'],['Real estate','blue'],['Web design','mint'],['Business','']],
-      thumb: 'assets/listing-films.jpg',
-      art: { img: 'assets/listing-films-wide.jpg' },
-      how: 'Listing photos → shot plan → image-to-video clips → stitched film → scroll-scrubbed property page + vertical reel',
-      link: { href: 'https://listingfilms1.netlify.app', label: 'Visit Listing Films' },
-      secs: [
-        ['What it is', 'A small business I started in September 2026. Real estate agents send me the photos from a listing and get back a 30 to 45 second cinematic film of the house, a single-property website where the film plays as you scroll, and a vertical reel for Instagram. The first real job was a three-bedroom on an acre in Napa, listed at $1,995,000.'],
-        ['How it works', 'Every frame starts from a real listing photo. I write a shot plan for each one (the camera move, how long it holds, which model preset), generate the clips with an image-to-video model, and stitch them into one continuous film with crossfades. The property page is built to a black-and-white design system I wrote for the brand, and it takes on the colors of the house it is showing. The rule I hold to: the film cannot make the house look different than it does in person, because that is an MLS misrepresentation problem for the agent.'],
-        ['Why I made it', 'I know real estate agents, and the alternative for them is a videographer at $200 to $500 a listing plus a separate fee for a property site. I can do both for a fraction of that because the AI tools do the camera work. Every film carries a small “Film by Listing Films” credit at the end, so the work advertises itself with every listing that goes out.'],
-      ],
-    },
-  ];
-
-  // ---- loader + hero entrance ----
-  const loader = document.getElementById('loader');
-  let started = false;
-  function start() {
-    if (started) return; started = true;
-    loader.classList.add('done');
-    setTimeout(() => document.body.classList.add('ready'), 120);
-  }
-  const heroImg = document.querySelector('.scene img');
-  if (heroImg.complete) setTimeout(start, 500); else heroImg.addEventListener('load', () => setTimeout(start, 350));
-  heroImg.addEventListener('error', start);
-  setTimeout(start, 2200);
-
-  // ---- hero parallax ----
-  const par = document.getElementById('scenePar');
-  const fine = matchMedia('(pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (fine) addEventListener('mousemove', e => {
-    const x = (e.clientX / innerWidth - .5), y = (e.clientY / innerHeight - .5);
-    par.style.setProperty('--px', (x * -18).toFixed(1) + 'px');
-    par.style.setProperty('--py', (y * -12).toFixed(1) + 'px');
-  });
-
-  // ---- intro video ----
-  const player = document.getElementById('player'), vid = document.getElementById('introVideo');
-  document.getElementById('playerGo').addEventListener('click', () => { vid.controls = true; vid.play(); });
-  vid.addEventListener('play', () => player.classList.add('playing'));
-  vid.addEventListener('ended', () => { player.classList.remove('playing'); vid.controls = false; vid.currentTime = 0; });
-
-  // ---- scroll reveal ----
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }), { threshold: .18 });
-  document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
-
-  // ---- nav colour on the dark section ----
-  const about = document.getElementById('about');
-  new IntersectionObserver(es => es.forEach(e => document.body.classList.toggle('on-dark', e.isIntersecting)),
-    { rootMargin: '-40px 0px -92% 0px' }).observe(about);
-
-  // ---- menu ----
-  const menu = document.getElementById('menu'), menuBtn = document.getElementById('menuBtn');
-  function setMenu(open) { menu.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); }
-  menuBtn.addEventListener('click', () => setMenu(true));
-  document.getElementById('menuClose').addEventListener('click', () => setMenu(false));
-  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
-
-  // ---- portfolio cards ----
-  const track = document.getElementById('track');
-  PROJECTS.forEach((p, i) => {
-    const el = document.createElement('article');
-    el.className = 'card';
-    el.innerHTML = `
-      <div class="thumb"><img src="${p.thumb}" alt="" loading="lazy"></div>
-      <h3>${p.name}</h3>
-      <div class="pills">${p.tags.map(([t, c]) => `<span class="pill ${c}">${t}</span>`).join('')}</div>
-      <p>${p.short}</p>
-      <button class="btn" data-open="${i}">Read the story</button>`;
-    track.appendChild(el);
-  });
-  const cards = [...track.children];
-  function setActive() {
-    const r = track.getBoundingClientRect(), cx = r.left + r.width / 2;
-    let best = null, bd = Infinity;
-    cards.forEach(c => { const cr = c.getBoundingClientRect(); const d = Math.abs(cr.left + cr.width / 2 - cx); if (d < bd) { bd = d; best = c; } });
-    cards.forEach(c => c.classList.toggle('is-active', c === best));
-  }
-  function goTo(i) {
-    const c = cards[Math.max(0, Math.min(cards.length - 1, i))];
-    track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' });
-  }
-  function activeIndex() { return Math.max(0, cards.findIndex(c => c.classList.contains('is-active'))); }
-  track.addEventListener('scroll', () => requestAnimationFrame(setActive), { passive: true });
-  addEventListener('resize', setActive);
-  document.getElementById('prev').addEventListener('click', () => goTo(activeIndex() - 1));
-  document.getElementById('next').addEventListener('click', () => goTo(activeIndex() + 1));
-  cards.forEach((c, i) => c.addEventListener('click', e => { if (!c.classList.contains('is-active') && !e.target.closest('[data-open]')) goTo(i); }));
-  setActive();
-  requestAnimationFrame(() => { track.scrollLeft = 0; setActive(); });
-
-  // ---- detail sheet ----
-  const sheet = document.getElementById('sheet');
-  let lastFocus = null;
-  function openDetail(i) {
-    const p = PROJECTS[i];
-    document.getElementById('dkicker').textContent = p.kicker;
-    document.getElementById('dtitle').textContent = p.name;
-    document.getElementById('dhow').textContent = p.how;
-    const art = document.getElementById('dart');
-    art.className = 'art' + (p.art.strip ? ' strip' : '');
-    art.innerHTML = p.art.strip ? p.art.strip.map(s => `<img src="${s}" alt="">`).join('') : `<img src="${p.art.img}" alt="">`;
-    document.getElementById('dsecs').innerHTML = p.secs.map(([h, t]) => `<div><h4>${h}</h4><p>${t}</p></div>`).join('');
-    const link = document.getElementById('dlink');
-    if (p.link) { link.href = p.link.href; link.textContent = p.link.label; link.hidden = false; } else { link.hidden = true; link.removeAttribute('href'); }
-    lastFocus = document.activeElement;
-    sheet.classList.add('open');
-    sheet.querySelector('.sheet-in').scrollTop = 0;
-    document.getElementById('dclose').focus();
-  }
-  function closeDetail() { sheet.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
-  track.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openDetail(+b.dataset.open); });
-  document.getElementById('dclose').addEventListener('click', closeDetail);
-  sheet.addEventListener('click', e => { if (e.target === sheet) closeDetail(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') { closeDetail(); setMenu(false); } });
-
-  // ---- contact: 3D me → real me ----
-  const fig = document.getElementById('figure');
-  let flipped = false;
-  new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting && !flipped) { flipped = true; setTimeout(() => fig.classList.add('is-real'), 1100); }
-  }), { threshold: .6 }).observe(fig);
-  fig.addEventListener('click', () => { flipped = true; fig.classList.toggle('is-real'); });
-
-  // ---- contact form → email app ----
-  document.getElementById('form').addEventListener('submit', e => {
-    e.preventDefault();
-    const n = document.getElementById('fName').value.trim(), em = document.getElementById('fEmail').value.trim(), m = document.getElementById('fMsg').value.trim();
-    const subject = encodeURIComponent('Hello from ' + n);
-    const body = encodeURIComponent(m + '\n\n— ' + n + ' (' + em + ')');
-    location.href = 'mailto:mc5161876@gmail.com?subject=' + subject + '&body=' + body;
-  });
-</script>
 </body>
 </html>
