@@ -162,15 +162,15 @@ const PV = `uniform vec3 uE,uD; varying vec3 vL; void main(){ vL=vec3(uE.xy+posi
 const PF = COMMON + /* glsl */`uniform sampler2D tDepth,tDetail; uniform vec2 uNF,uRes; uniform vec3 uE,uD,uO,uR; uniform float uP; varying vec3 vL; uniform mat4 modelMatrix;
   void main(){ vec3 rd=normalize(vL-uO), lo=vec3(uE.xy-uD.xy,uE.z), hi=vec3(uE.xy+uD.xy,uE.z+uD.z); vec3 a=(lo-uO)/rd,b=(hi-uO)/rd; vec3 mn=min(a,b),mx=max(a,b); float t0=max(0.,max(mn.x,max(mn.y,mn.z))), t1=min(mx.x,min(mx.y,mx.z)); 
     float z=texture2D(tDepth,gl_FragCoord.xy/uRes).r, vz=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); vec3 W=(modelMatrix*vec4(vL,1.)).xyz-uCam; float ca=(uNF.x*uNF.y/(uNF.y-gl_FragCoord.z*(uNF.y-uNF.x)))/length(W); t1=min(t1,vz/ca); if(t1<=t0) discard;
-    float st=(t1-t0)/float(NS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=vec3(0);
+    float st=(t1-t0)/float(NS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=vec3(0); float od=0.;
     for(int i=0;i<NS;i++){ vec3 p=uO+rd*(t0+st*(float(i)+j)); float x=(p.z-uE.z)/uD.z; vec2 q=(p.xy-uE.xy)/uR.xy; x=clamp(x,0.,1.); float w=mix(.94,.30,pow(x,.75)); float n=texture2D(tDetail,vec2(p.z*.085-uTime*6.3,atan(q.y,q.x)*.32)).r; float r=length(q)/(w*(1.+(n-.5)*.75*x));
       float core=exp(-r*r*3.4), dm=pow(.5+.5*cos((p.z-uE.z)/uR.x*2.7-.4),6.)*exp(-x*3.6)*exp(-r*r*7.), f=pow(max(0.,1.-x),1.35)*smoothstep(0.,.02,x);
-      float h=exp(-x*6.5); vec3 e=mix(vec3(1.,.27,.045),vec3(1.,.56,.21),h*core)*core*f*(.55+n*1.0+h*2.6)+vec3(.30,.40,1.)*exp(-pow(r-.85,2.)*11.)*exp(-x*9.)*.40+vec3(1.,.66,.34)*dm*3.6; c+=e*st; }
-    gl_FragColor=vec4(c*uP,0.); }`;
+      float h=exp(-x*6.5); vec3 e=mix(vec3(1.,.27,.045),vec3(1.,.56,.21),h*core)*core*f*(.55+n*1.0+h*2.6)+vec3(.30,.40,1.)*exp(-pow(r-.85,2.)*11.)*exp(-x*9.)*.40+vec3(1.,.66,.34)*dm*3.6; c+=e*st; od+=core*f*st*(1.-.7*h); }
+    gl_FragColor=vec4(c*uP,(1.-exp(-od*.95))*min(1.,uP)*.8); }`;
 class Plume {
   constructor(scene, exits) {
     this.g = new THREE.Group(); this.g.matrixAutoUpdate = false; scene.add(this.g); const box = Plume.b ||= new THREE.BoxGeometry(2, 2, 1).translate(0, 0, .5); this.o = V(0, 0, 0); this.i = new THREE.Matrix4();
-    this.m = exits.map(e => { const m = new THREE.Mesh(box, new THREE.ShaderMaterial({ vertexShader: PV, fragmentShader: PF, defines: { NS: 26 }, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+    this.m = exits.map(e => { const m = new THREE.Mesh(box, new THREE.ShaderMaterial({ vertexShader: PV, fragmentShader: PF, defines: { NS: 26 }, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
       uniforms: { ...pick('uTime', 'uSun', 'uSunCol', 'uCam', 'tSky', 'tWeather', 'tDepth', 'tDetail', 'uNF', 'uRes'), uE: { value: V(e[0], e[1], e[2] - .25) }, uD: { value: V(e[3] * 1.9, e[4] * 1.9, 6) }, uR: { value: V(e[3], e[4], 1) }, uO: { value: this.o }, uP: { value: 0 } } })); m.frustumCulled = false; m.renderOrder = 4; m.layers.set(1); m.onBeforeRender = (r, s, c) => { this.o.copy(c.position).applyMatrix4(this.i); }; this.g.add(m); return m; });
   }
   set(j, ab, thr) { this.g.visible = j.visible && ab > .02; if (!this.g.visible) return; this.g.matrix.copy(j.matrixWorld); this.g.matrixWorld.copy(j.matrixWorld); this.i.copy(j.matrixWorld).invert(); const f = .94 + Math.random() * .12; for (const m of this.m) { const u = m.material.uniforms; u.uP.value = ab * 5.6 * f; u.uD.value.z = 3.4 + ab * 8.6 * f; } }
