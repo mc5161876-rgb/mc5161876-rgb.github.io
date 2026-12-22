@@ -164,7 +164,7 @@ const PF = COMMON + /* glsl */`uniform sampler2D tDepth,tDetail; uniform vec2 uN
     float z=texture2D(tDepth,gl_FragCoord.xy/uRes).r, vz=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); vec3 W=(modelMatrix*vec4(vL,1.)).xyz-uCam; float ca=(uNF.x*uNF.y/(uNF.y-gl_FragCoord.z*(uNF.y-uNF.x)))/length(W); t1=min(t1,vz/ca); if(t1<=t0) discard;
     float st=(t1-t0)/float(NS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=vec3(0); float od=0.;
     for(int i=0;i<NS;i++){ vec3 p=uO+rd*(t0+st*(float(i)+j)); float x=(p.z-uE.z)/uD.z; vec2 q=(p.xy-uE.xy)/uR.xy; x=clamp(x,0.,1.); float w=mix(.94,.30,pow(x,.75)); float n=texture2D(tDetail,vec2(p.z*.085-uTime*6.3,atan(q.y,q.x)*.32)).r; float r=length(q)/(w*(1.+(n-.5)*.75*x));
-      float core=exp(-r*r*3.4), dm=pow(.5+.5*cos((p.z-uE.z)/uR.x*2.7-.4),6.)*exp(-x*3.6)*exp(-r*r*7.), f=pow(max(0.,1.-x),1.35)*smoothstep(0.,.02,x);
+      float core=exp(-r*r*3.4), dm=pow(.5+.5*cos((p.z-uE.z)/uR.x*2.7-.4),6.)*exp(-x*6.5)*exp(-r*r*7.), f=pow(max(0.,1.-x),1.35)*smoothstep(0.,.02,x);
       float h=exp(-x*6.5); vec3 e=mix(vec3(1.,.27,.045),vec3(1.,.56,.21),h*core)*core*f*(.55+n*1.0+h*2.6)+vec3(.30,.40,1.)*exp(-pow(r-.85,2.)*11.)*exp(-x*9.)*.40+vec3(1.,.66,.34)*dm*3.6; c+=e*st; od+=core*f*st*(1.-.7*h); }
     gl_FragColor=vec4(c*uP,(1.-exp(-od*.95))*min(1.,uP)*.8); }`;
 class Plume {
