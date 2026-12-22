@@ -107,7 +107,7 @@ const GLOW = /* glsl */`
   float fl=.85+.15*sin(uTime*97.+r*9.); totalEmissiveRadiance+=vec3(1.,.42,.12)*(uFire.x*16.*fl+uFire.y*.75)*mix(1.25,.55,smoothstep(.1,1.,r))+vec3(.2,.3,1.)*uFire.x*5.;`;
 const SOLID = c => /* glsl */`vec3 P=vO, n0=normalize(vN0); float ao=vAO, rough=${c[1]}, met=${c[2]}, bh=0.; diffuseColor.rgb=vec3(${c[0]})*mix(.4,1.,ao);`;
 const PARS = /* glsl */`varying vec3 vO,vN0,vW; varying float vAO; varying vec2 vUv0; uniform sampler2D tAtlas,tPanel,tDetail,tShark; uniform vec3 uC0,uC1,uC2,uTeam,uBox; uniform vec4 uExit[2]; uniform vec2 uFire; uniform float uRough,uMetal,uGrime,uVis,uHotK;
-vec3 bump(vec3 p,vec3 N,float h){ vec3 sx=dFdx(p), sy=dFdy(p); vec3 a=cross(sy,N), b=cross(N,sx); float d=dot(sx,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); return normalize(abs(d)*N-g); }`;
+vec3 bump(vec3 p,vec3 N,float h){ vec3 sx=dFdx(p), sy=dFdy(p); vec3 a=cross(sy,N), b=cross(N,sx); float d=dot(sx,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); vec3 v=max(abs(d),1e-12)*N-g; float l=dot(v,v); return l>1e-30?v/sqrt(l):N; }`;
 
 function inject(m, body, u, defs, nozAt) {
   m.defines = { ...m.defines, NOZ0: nozAt, ...defs };
@@ -163,7 +163,7 @@ const PF = COMMON + /* glsl */`uniform sampler2D tDepth,tDetail; uniform vec2 uN
   void main(){ vec3 rd=normalize(vL-uO), lo=vec3(uE.xy-uD.xy,uE.z), hi=vec3(uE.xy+uD.xy,uE.z+uD.z); vec3 a=(lo-uO)/rd,b=(hi-uO)/rd; vec3 mn=min(a,b),mx=max(a,b); float t0=max(0.,max(mn.x,max(mn.y,mn.z))), t1=min(mx.x,min(mx.y,mx.z)); 
     float z=texture2D(tDepth,gl_FragCoord.xy/uRes).r, vz=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); vec3 W=(modelMatrix*vec4(vL,1.)).xyz-uCam; float ca=(uNF.x*uNF.y/(uNF.y-gl_FragCoord.z*(uNF.y-uNF.x)))/length(W); t1=min(t1,vz/ca); if(t1<=t0) discard;
     float st=(t1-t0)/float(NS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=vec3(0);
-    for(int i=0;i<NS;i++){ vec3 p=uO+rd*(t0+st*(float(i)+j)); float x=(p.z-uE.z)/uD.z; vec2 q=(p.xy-uE.xy)/uR.xy; float w=mix(.94,.30,pow(x,.75)); float n=texture2D(tDetail,vec2(p.z*.085-uTime*6.3,atan(q.y,q.x)*.32)).r; float r=length(q)/(w*(1.+(n-.5)*.75*x));
+    for(int i=0;i<NS;i++){ vec3 p=uO+rd*(t0+st*(float(i)+j)); float x=(p.z-uE.z)/uD.z; vec2 q=(p.xy-uE.xy)/uR.xy; x=clamp(x,0.,1.); float w=mix(.94,.30,pow(x,.75)); float n=texture2D(tDetail,vec2(p.z*.085-uTime*6.3,atan(q.y,q.x)*.32)).r; float r=length(q)/(w*(1.+(n-.5)*.75*x));
       float core=exp(-r*r*3.4), dm=pow(.5+.5*cos((p.z-uE.z)/uR.x*2.7-.4),6.)*exp(-x*3.6)*exp(-r*r*7.), f=pow(max(0.,1.-x),1.35)*smoothstep(0.,.02,x);
       float h=exp(-x*6.5); vec3 e=mix(vec3(1.,.27,.045),vec3(1.,.56,.21),h*core)*core*f*(.55+n*1.0+h*2.6)+vec3(.30,.40,1.)*exp(-pow(r-.85,2.)*11.)*exp(-x*9.)*.40+vec3(1.,.66,.34)*dm*3.6; c+=e*st; }
     gl_FragColor=vec4(c*uP,0.); }`;
