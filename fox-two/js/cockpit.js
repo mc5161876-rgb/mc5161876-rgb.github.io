@@ -8,9 +8,9 @@ export function makeCockpit() {
   const box = (w, h, d, px, py, pz, m, r = 0, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.rotation.set(0, ry, r); g.add(o); return o; };
   sheet(40, 16, (u, v) => { const X = (u * 2 - 1), w = .50 - v * .16; return [X * w, -.205 - .10 * X * X - .05 * X ** 4 - v * v * .16 + .012 * Math.exp(-((X / .34) ** 6)), -.60 - v * .85]; }, hood);          // glare shield
   sheet(40, 3, (u, v) => { const X = u * 2 - 1; return [X * .50, -.205 - .10 * X * X - .05 * X ** 4 + .012 * Math.exp(-((X / .34) ** 6)) - v * .035, -.60 + v * .012]; }, hood);                      // its rolled lip
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(.94, .411), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); face.position.set(0, -.435, -.655); face.rotation.x = -.16; g.add(face); face.material.color.setScalar(.30);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(.94, .411), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); face.position.set(0, -.435, -.655); face.rotation.x = -.16; g.add(face); face.material.color.setScalar(.48);
   for (const k of [-1, 1]) {
-    sheet(2, 20, (u, v) => { const z = .7 - v * 2.1, w = .60 - .30 * Math.max(0, v - .45) ** 1.3 * 1.6; return [k * (w + u * .11), -.235 - .03 * v - u * .10, z]; }, rail); sheet(2, 20, (u, v) => { const z = .7 - v * 2.1, w = .60 - .30 * Math.max(0, v - .45) ** 1.3 * 1.6; return [k * (w - .002), -.235 - .03 * v - u * .5, z]; }, grey);
+    sheet(2, 20, (u, v) => { const z = .7 - v * 2.1, w = .60 - .30 * Math.max(0, v - .45) ** 1.3 * 1.6; return [k * (w + u * .11), -.235 - .03 * v - .26 * Math.max(0, v - .5) ** 1.6 * 3 - u * .10, z]; }, rail); sheet(2, 20, (u, v) => { const z = .7 - v * 2.1, w = .60 - .30 * Math.max(0, v - .45) ** 1.3 * 1.6; return [k * (w - .002), -.235 - .03 * v - .26 * Math.max(0, v - .5) ** 1.6 * 3 - u * .5, z]; }, hood);
     box(.20, .05, 1.1, k * .49, -.56, -.05, grey); for (let i = 0; i < 14; i++) box(.018, .022, .018, k * (.44 + (i % 3) * .05), -.53, -.48 + (i / 3 | 0) * .13, i % 4 ? trim : hood);
     const p = box(.007, .20, .010, k * .088, -.125, -.86, trim, k * -.05); p.rotation.x = -.22; }
   box(.19, .035, .16, 0, -.215, -.80, hood);

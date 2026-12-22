@@ -12,7 +12,7 @@ float vis(float soft,vec3 p){ vec2 u=gl_FragCoord.xy/uRes; float z=texture2D(tDe
 vec3 hot(float t){ return vec3(1.,.0,.0)*smoothstep(.02,.45,t)+vec3(0.,.56,0.)*smoothstep(.22,1.15,t)*1.1+vec3(0.,0.,.75)*smoothstep(.65,1.6,t); }`;
 const BLEND = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
 const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Vector3(), o = new THREE.Vector3(), Z = new THREE.Vector3(), rnd = Math.random;
-export const SMOKE = 0, FIRE = 1, GLOW = 2, SPARK = 3, VAPOR = 4, TRAIL = 5;
+export const SMOKE = 0, FIRE = 1, GLOW = 2, SPARK = 3, VAPOR = 4, TRAIL = 5, WISP = 6;
 
 const PV = /* glsl */`
   attribute vec4 p0,v0,sz,cl; uniform float uTime; uniform vec3 uCam; varying vec2 vQ; varying float vT,vS,vSz,vD; varying vec3 vP; varying vec4 vC; varying vec3 vR,vU; flat varying int vK;
@@ -33,6 +33,7 @@ const PF = COMMON + OCC + /* glsl */`uniform sampler2D tPuff; varying vec2 vQ; v
       float x=vQ.x*1.12+(n3-.5)*1.5*sqrt(vT)*(1.-vQ.x*vQ.x), h=max(0.,1.-x*x); float d=h*h*(1.9-vT*.5)-((1.-n)*1.15+(1.-n2)*.75+(1.-n4)*.3-.62)*mix(.75,1.35,vT); d=1.-exp(-max(d,0.)*mix(3.2,1.7,vT));
       float e=clamp((vC.y-abs(vQ.y))/max(.01,2.*(vC.y-vC.z)),0.,1.); vec3 N=normalize(vR*(x*1.1+(n2-.5)*1.7+(n4-.5)*.6)+vU*(h*.8+.1+(n-.5))); float l=clamp(dot(N,uSun)*.6+.42,0.,1.); bool dk=vC.a<0.; float a=1.-pow(1.-min(.985,d*abs(vC.a)*pow(1.-vT,1.2)*smoothstep(0.,.012,vT)),e); // neighbours add up to one even trail
       vec3 al3=dk?vec3(.035,.034,.034):vec3(.80,.80,.81); vec3 L=uSunCol*cs*(l*l*.21*ph+.020)+amb; gl_FragColor=vec4(aerial(al3*L,vP)*a,a)*o; return; }
+    if(vK==${WISP}){ float n=texture2D(tDetail,vQ*.21+vS*9.).r, n2=texture2D(tDetail,vQ*.55-vS*4.).a; float a=pow(1.-r,1.6)*clamp(.2+(n-.42)*3.2+(n2-.5)*1.4,0.,1.)*vC.a*(1.-vT)*smoothstep(0.,.15,vT); gl_FragColor=vec4((uSunCol*cs*(.055+hgp(mu,.6)*.42)+amb*.95)*a,a)*o; return; } // thin condensation
     vec2 c=vec2(mod(floor(vS*8.),4.),floor(vS*2.)), uv=(vQ*vec2(.5,-.5)+.5)*.984+.008; vec2 b=vec2((c.x+uv.x)*.25,(c.y+uv.y)/6.), dy=vec2(0.,1./3.); vec3 A=texture2D(tPuff,b).rgb, B=texture2D(tPuff,b+dy).rgb, D=texture2D(tPuff,b+2.*dy).rgb; A=pow(A,vec3(1.333)); B=pow(B,vec3(1.333)); D=pow(D,vec3(1.333));
     vec3 S=vec3(dot(uSun,vR),dot(uSun,vU),mu), W=S*S; float lit=(S.x>0.?A.r:A.g)*W.x+(S.y>0.?A.b:B.r)*W.y+(S.z>0.?B.b*(.75+hgp(mu,.7)*2.4):B.g)*W.z;
     float up=vU.y; float sk=mix(B.g,up>0.?A.b:B.r,abs(up)*.8); float fray=texture2D(tDetail,vQ*.33+vS*5.+vT*.03).r-.5; float a0=smoothstep(vT*.42,vT*.42+.62,D.r+fray*.6*vT)*smoothstep(1.,.86,r);
