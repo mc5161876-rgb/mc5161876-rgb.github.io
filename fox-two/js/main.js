@@ -8,6 +8,7 @@ import { Game, WEAPONS } from './game.js';
 import { JETS, TYPES } from './jets.js';
 import { steer } from './flight.js';
 import { Hud } from './hud.js';
+import { makeCockpit } from './cockpit.js';
 import { audio } from './audio.js';
 import { rtcNet, roomNet, localNet, makeCode } from './net.js';
 
@@ -31,11 +32,6 @@ async function boot() {
 }
 function showDemo() { demo?.dispose(); demo = makeJet('#2f7fd0', gfx.fx, opt.jet); if (!demo.userData.type) demo.scale.setScalar(JETS[opt.jet].scale); gfx.scene.add(demo); }
 function setQuality() { gfx.auto = opt.quality === 'auto'; ad.i = 0; ad.ban = 99; ad.probe = 0; ad.fr.length = 0; ad.skip = 40; const [q, k] = gfx.auto ? STEPS[0] : [opt.quality, 1]; gfx.scale = k; gfx.setQuality(q); terrain?.detail(gfx.o.grid); }
-function makeCockpit() { // glare shield and canopy bow around the first-person view
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x15181a, roughness: .85, envMapIntensity: .6 }); const add = (geo, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const bow = add(new THREE.TorusGeometry(.62, .028, 8, 40, Math.PI), 0, -.16, -.78); bow.scale.set(.96, 1.05, 1); for (const k of [-1, 1]) { const l = add(new THREE.CylinderGeometry(.028, .034, .34, 8), k * .605, -.32, -.76); l.rotation.z = k * .06; } const sh = new THREE.CylinderGeometry(.55, .62, .55, 28, 1, false, 0, Math.PI); sh.rotateY(-Math.PI / 2); sh.rotateX(-Math.PI / 2); const s = add(sh, 0, -.70, -.98); s.scale.set(1.02, .56, 1); for (const k of [-1, 1]) { const r = add(new THREE.BoxGeometry(.06, .07, 1.7), k * .60, -.42, -.1); r.rotation.z = k * .3; const p = add(new THREE.BoxGeometry(.012, .22, .012), k * .15, -.26, -.86); p.rotation.z = k * .06; }
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(.3, .24), new THREE.MeshPhysicalMaterial({ color: 0x9fd8b8, transparent: true, opacity: .05, roughness: .05, metalness: 0 })); gl.position.set(0, -.2, -.86); gl.rotation.x = -.25; gl.renderOrder = 20; g.add(gl); g.visible = false; return g;
-}
 const hooks = {
   spawned(e) { eul.setFromQuaternion(e.fl.q); eul.z = 0; camQ.setFromEuler(eul); look.set(0, 0); stick.set(0, 0); dead = null; cam3.cut = 1; gfx?.reset(); },
   hurt(d, s, k) { shake = Math.min(1.4, shake + d / 35); gfx.finalU.uHit.value = Math.min(1, gfx.finalU.uHit.value + d / 50); audio.burst('hurt'); }, hitmark(big) { hud.mark = big ? .5 : .14; hud.big = big; },
@@ -85,7 +81,7 @@ function camera(dt) {
   if (!inside && assist) { a.set(1, 0, 0).applyQuaternion(f.q).applyQuaternion(q.copy(cq).invert()); b.set(0, 1, 0).applyQuaternion(f.q).applyQuaternion(q); const bk = Math.atan2(a.y, Math.hypot(a.x, a.z)) * (b.y < 0 ? .4 : 1); k3.bank += (cl(bk, -1.3, 1.3) * .20 - k3.bank) * (1 - Math.exp(-dt * 3.2)); cq.multiply(q.setFromAxisAngle(up.set(0, 0, 1), k3.bank)); } else k3.bank = 0;
   if (look.lengthSq() > 0) { q.setFromEuler(eul.set(look.y, look.x, 0)); cq.multiply(q); } if (back) { q.setFromAxisAngle(up.set(0, 1, 0), Math.PI); cq.multiply(q); } if (back !== !!k3.wasBack) { k3.wasBack = back; gfx.reset(); }
   zoom += ((keys.has('KeyZ') ? 1 : 0) - zoom) * Math.min(1, dt * 9); shake = Math.max(0, shake - dt * 1.7); const agl = f.p.y - Math.max(0, groundAt(f.p.x, f.p.z)), low = cl(1 - agl / 220, 0, 1) * cl((V0 - 120) / 200, 0, 1), buf = cl((f.g - 6) / 3, 0, 1) * .14 + (m.firing ? .15 : 0) + f.stall * .5 + f.ab * .05 + low * .10 + cl((V0 - 300) / 250, 0, 1) * .05 + cl((f.mach - .94) * 8, 0, 1) * cl((1.06 - f.mach) * 8, 0, 1) * .25, sh = (shake + buf) * .012, n = k => Math.sin(T * (61 + k * 17)) * .6 + Math.sin(T * (97 + k * 29)) * .4;
-  if (inside) { C.near = .12; const e = I.pilot[0]; cp.set(e[0], e[1] + .06, e[2] - .04).applyQuaternion(f.q).add(f.p); C.position.copy(cp); cockpit.visible = true; cockpit.position.copy(cp); cockpit.quaternion.copy(f.q); gfx.near = 14; }
+  if (inside) { C.near = .12; const e = I.pilot[0]; cp.set(e[0], e[1] + .06, e[2] - .04).applyQuaternion(f.q).add(f.p); C.position.copy(cp); cockpit.visible = true; cockpit.position.copy(cp); cockpit.quaternion.copy(f.q); cockpit.look(m.type); cockpit.draw(T, m, game, f.J.tag); gfx.near = 14; }
   else { cockpit.visible = false; const L = I.box[1][2] - I.box[0][2], W = (I.box[1][0] - I.box[0][0]) * (I.name === 'tomcat' ? 1 - f.sweep * .3 : 1), D = .62 * L + .58 * W; a.copy(k3.acc).applyQuaternion(q.copy(cq).invert()); k3.off.x += (cl(-a.x * .020, -2.2, 2.2) - k3.off.x) * (1 - Math.exp(-dt * 5)); k3.off.y += (cl(-(a.y) * .017, -1.7, 1.7) - k3.off.y) * (1 - Math.exp(-dt * 5)); k3.back += (cl(-a.z * .085, -1.6, 3.4) + f.ab * D * .07 + (V0 - 250) * .006 - k3.back) * (1 - Math.exp(-dt * 3));
     const s = back ? 0 : 1, d = D + k3.back * s; C.position.set(k3.off.x * s, D * .205 + k3.off.y * s, d).applyQuaternion(cq).add(f.p); const g = groundAt(C.position.x, C.position.z) + 3; if (C.position.y < g) C.position.y = g; gfx.near = d + L * .62; }
   C.quaternion.copy(cq); q.setFromEuler(eul.set(n(0) * sh, n(1) * sh, n(2) * sh * 1.4)); C.quaternion.multiply(q); if (!inside && !back && !look.lengthSq()) C.rotateX(-.055); const fv = (inside ? 72 : 60) + cl((V0 - 200) / 320, 0, 1) * 9 + f.ab * 5; C.fov = k3.cut ? fv : C.fov + (THREE.MathUtils.lerp(fv, 24, zoom) - C.fov) * Math.min(1, dt * (zoom > .02 ? 9 : 3.2)); k3.cut = 0;
