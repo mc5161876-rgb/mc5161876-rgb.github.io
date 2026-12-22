@@ -19,7 +19,7 @@ vec3 skyAt(vec3 d){ return textureLod(tSky, skyUV(d), 0.).rgb; }
 float hgp(float m,float g){ return (1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*m,1.5)); }
 #define HAZE_H 1500.
 #define HAZE vec3(2.6e-5,2.75e-5,2.9e-5)
-vec3 hazeLight(vec3 v,float sun){ float m=dot(v,uSun); return uSunCol*(hgp(m,.80)*.42+hgp(m,.25)*.50)*sun+skyAt(vec3(v.x*.2,.55,v.z*.2))*.34; }
+vec3 hazeLight(vec3 v,float sun){ float m=dot(v,uSun); return uSunCol*(hgp(m,.80)*.40+hgp(m,.25)*.36)*sun+skyAt(vec3(v.x*.2,.55,v.z*.2))*.34; }
 float slab(float y0,float dy,float H){ return abs(dy)<1.?exp(-y0/H):H*(exp(-y0/H)-exp(-(y0+dy)/H))/dy; }
 // clear air between the camera and p. Haze is added by the volumetric pass for solid things and analytically for particles.
 vec3 airR(vec3 c, vec3 p){
@@ -124,7 +124,7 @@ void main(){
   }
   float cd=ws>.001?md/ws:1e6; 
   // haze and valley mist lit by the sun, so ridges and cloud gaps throw shafts
-  { float far=min(sd,42000.), Tm=1., Tc=1.; vec3 F=vec3(0); float pr=0.; bool past=false; float ph=hgp(mu,.80)*.42+hgp(mu,.25)*.50, pm=hgp(mu,.62)*.9+.050; vec3 amb=skyAt(vec3(rd.x*.2,.55,rd.z*.2))*.34; 
+  { float far=min(sd,42000.), Tm=1., Tc=1.; vec3 F=vec3(0); float pr=0.; bool past=false; float ph=hgp(mu,.80)*.40+hgp(mu,.25)*.36, pm=hgp(mu,.62)*.9+.050; vec3 amb=skyAt(vec3(rd.x*.2,.55,rd.z*.2))*.34; 
     if(rd.y>0.) far=min(far,max(0.,(7000.-uCam.y))/max(rd.y,.0001));
     for(int i=0;i<FSTEPS;i++){ float a=(float(i)+j)/float(FSTEPS), e=(float(i)+1.)/float(FSTEPS), t=far*a*a, n=far*e*e; float dt=n-pr; pr=n; vec3 p=uCam+rd*t; vec4 wt=weather4(p.xz*1.7+9000.); float y=max(p.y,0.);
       float hz=2.75e-5*exp(-y/HAZE_H)*(.7+wt.b*.6), ms=p.y<760.?mist(p,wt)*MISTK:0.; float s=smoothstep(-70.,70.,p.y-textureLod(tLit,(p.xz+HALFW)/(2.*HALFW),0.).r)*cloudShade(p);
@@ -182,9 +182,9 @@ void main(){
   float ca=(.0005+uHit*.006)*r; c=safe(vec3(texture2D(t,u+p*ca).r,texture2D(t,u).g,texture2D(t,u-p*ca).b));
   vec2 e=1./uRes; vec3 n=(texture2D(t,u+vec2(e.x,0.)).rgb+texture2D(t,u-vec2(e.x,0.)).rgb+texture2D(t,u+vec2(0.,e.y)).rgb+texture2D(t,u-vec2(0.,e.y)).rgb)*.25; n=safe(n); vec3 sh=c/(1.+c),sn=n/(1.+n); sh=clamp(sh+(sh-sn)*.32,0.,.995); c=sh/(1.-sh);
   if(uSpeed>.01){ vec3 b=vec3(0); for(int i=1;i<6;i++) b+=texture2D(t,vUv-p*float(i)*.004*uSpeed*r).rgb; c=mix(c,b/5.,smoothstep(.25,1.4,r)*.8); }
-  c+=texture2D(tBloom,vUv).rgb*.026+texture2D(tStreak,vUv).rgb*vec3(.55,.75,1.25)*.020;
+  c+=texture2D(tBloom,vUv).rgb*.017+texture2D(tStreak,vUv).rgb*vec3(.55,.75,1.25)*.020;
   float ev=clamp(-(texture2D(tLum,vec2(.5)).r)-.05,-1.1,1.0); c*=uExp*exp2(ev*.78);
-  c=aces(c*1.08); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11));
+  c=aces(max(c-.010,0.)*1.02); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11));
   c=mix(c,c*c*(3.-2.*c),.72); c+=(vec3(-.012,.002,.020)*(1.-l)+vec3(.010,.004,-.006)*l)*smoothstep(0.,.25,l);            // cool shadows, warm highlights
   c=mix(vec3(l),c,.87-.8*clamp(uG*1.4,0.,1.)); 
   c*=1.-.055*r*r-.05*r; float R=length(p*vec2(1.,.85)); c*=1.-smoothstep(1.35-uG*1.45,1.75-uG*1.45,R)*min(1.,uG*3.); c*=1.-smoothstep(.85,1.,uG);
