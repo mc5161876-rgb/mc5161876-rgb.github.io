@@ -119,7 +119,11 @@ function inject(m, body, u, defs, nozAt) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHADE}\n${PARS}`)
       .replace('#include <map_fragment>', 'if(vO.z<uCut) discard;' + body).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=met;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(-vViewPosition,normal,bh); roughnessFactor=min(1.,sqrt(roughnessFactor*roughnessFactor+min(.12,2.*dot(fwidth(normal),fwidth(normal))*.25)));')
-      .replace('#include <aomap_fragment>', /* glsl */`float cs=cloudShade(vW)*uVis; reflectedLight.directDiffuse*=cs*mix(.45,1.,smoothstep(0.,.5,ao)); reflectedLight.directSpecular*=cs*smoothstep(0.,.45,ao); reflectedLight.indirectDiffuse*=ao; { float nv=saturate(dot(normal,normalize(vViewPosition))); reflectedLight.indirectSpecular*=saturate(pow(nv+ao,exp2(-16.*roughnessFactor-1.))-1.+ao)*mix(.7,1.,cs); }
+      .replace('#include <aomap_fragment>', /* glsl */`float cs=cloudShade(vW)*uVis; reflectedLight.directDiffuse*=cs*mix(.45,1.,smoothstep(0.,.5,ao)); reflectedLight.directSpecular*=cs*smoothstep(0.,.45,ao);
+#ifdef SCHEME
+        reflectedLight.directDiffuse*=1.-.30*smoothstep(.45,1.,dot(normal,directionalLights[0].direction)); reflectedLight.directSpecular*=.42; // flat matt paint does not flare when the sun hits it square on
+#endif
+        reflectedLight.indirectDiffuse*=ao; { float nv=saturate(dot(normal,normalize(vViewPosition))); reflectedLight.indirectSpecular*=saturate(pow(nv+ao,exp2(-16.*roughnessFactor-1.))-1.+ao)*mix(.7,1.,cs); }
         for(int i=0;i<2;i++){ vec3 L=uExit[i].xyz+vec3(0.,0.,1.6)-vO; float d2=dot(L,L); if(gl_FrontFacing) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.42,.13)*uFire.x*uHotK*max(0.,dot(n0,L)/sqrt(d2)+.15)/(d2+1.2)*smoothstep(0.,.4,ao); }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=airR(gl_FragColor.rgb,vW);'); };
   m.customProgramCacheKey = () => JSON.stringify(m.defines) + body.length; return m;
