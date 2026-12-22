@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { groundAt, clearLine, sunAt, HALF } from './world.js';
 import { newFlight, stepFlight, steer, sound, sweepAt } from './flight.js';
 import { TYPES } from './jets.js';
+import { VERSION } from './net.js';
 import { makeJet, makeMissile } from './jet.js';
 import { makeCarrier } from './carrier.js';
 import { Ribbon, SMOKE, FIRE, GLOW, SPARK, VAPOR, WISP } from './fx.js';
@@ -77,7 +78,7 @@ export class Game {
     for (const m of this.missiles.values()) if (m.mine && m.tgt === e.id) { const D = m.p.distanceTo(e.fl.p), beam = 1 - Math.abs(fwd(e, a).dot(b.copy(m.v).normalize())); let p = m.type === 'IR' ? .74 - (e.fl.ab > .5 ? .27 : 0) + beam * .15 : .2 + beam * .35; if (D < 260) p *= .35; else if (D > 2600) p *= .6; if (Math.random() < p) m.fool = .12 + Math.random() * .3; }
   }
   fireGun(e, real) {
-    const s = e.side = -(e.side || 1); const f = fwd(e, c), p = a.set(...e.fl.J.muzzle).applyQuaternion(e.fl.q).add(e.fl.p); const v = f.clone().multiplyScalar(1030).add(e.fl.v).add(this.fx.rand(3.2)); this.bullets.push({ p: p.clone(), v, t: 0, own: e, real, tr: (e.tc = (e.tc || 0) + 1) % 2 === 0 });
+    const s = e.side = -(e.side || 1); const f = fwd(e, c), p = a.set(...e.fl.J.muzzle).applyQuaternion(e.fl.q).add(e.fl.p); const v = f.clone().multiplyScalar(700).add(e.fl.p).sub(p).normalize().multiplyScalar(1030).add(e.fl.v).add(this.fx.rand(3.2)); this.bullets.push({ p: p.clone(), v, t: 0, own: e, real, tr: (e.tc = (e.tc || 0) + 1) % 2 === 0 });
     this.fx.put(GLOW, p.addScaledVector(f, 1.1), e.fl.v, .035, 1.5, .7, 60, 27, 8); if (s > 0) this.fx.put(SMOKE, p, b.copy(e.fl.v).multiplyScalar(.9), .22, .3, 1.5, .5, .48, .46, .16);
   }
   canLock(e, o, W) { a.subVectors(o.fl.p, e.fl.p); const D = a.length(), an = Math.acos(cl(a.dot(fwd(e, b)) / D, -1, 1)); let r = W.range * (W === WEAPONS.RDR ? e.fl.J.radar : 1); if (W === WEAPONS.IR) { const tail = fwd(o, b).dot(a) / D; r *= (.55 + .45 * Math.max(0, tail)) * (1 + .35 * o.fl.ab) * (o.fl.J.ir || 1); } if (D > r || an > W.cone || o.jam > 0 || o.prot > 0) return 0; if (o.fl.p.y - groundAt(o.fl.p.x, o.fl.p.z) < LOWALT) return 0; return clearLine(e.fl.p, o.fl.p) ? 1 : 0; }
@@ -163,10 +164,10 @@ export class Game {
   transmit(now) {
     const E = []; for (const e of this.jets.values()) if (e.mine) { const f = e.fl; E.push([e.id, e.name, e.team, [R(f.p.x, 20), R(f.p.y, 20), R(f.p.z, 20)], [R(f.v.x, 10), R(f.v.y, 10), R(f.v.z, 10)], [R(f.q.x, 1e4), R(f.q.y, 1e4), R(f.q.z, 1e4), R(f.q.w, 1e4)], [R(f.w.x), R(f.w.y), R(f.w.z)], (e.alive ? 1 : 0) | (f.ab > .5 ? 2 : 0) | (e.firing ? 4 : 0) | (e.prot > 0 ? 8 : 0) | (e.bot ? 16 : 0), Math.round(e.hp), e.kills, e.deaths, e.lock.p > .15 ? e.lock.tgt : '', R(f.eng), TYPES.indexOf(e.type)]); }
     const M = []; for (const m of this.missiles.values()) if (m.mine) M.push([m.id, m.type, m.decoy ? '' : m.tgt, [R(m.p.x, 5), R(m.p.y, 5), R(m.p.z, 5)], [Math.round(m.v.x), Math.round(m.v.y), Math.round(m.v.z)], m.burn ? 1 : 0]);
-    const o = { i: this.myId, t: Math.round(now), e: E, m: M.slice(-14), v: this.events.slice(-24).map(x => [x[0], ...x[2]]) }; if (this.isLeader) { const c = this.cfg; o.c = [c.mode, c.bots, c.skill, c.limit, c.round, c.over, c.win]; } while (JSON.stringify(o).length > 3900 && o.v.length > 6) o.v.shift(); while (JSON.stringify(o).length > 3950 && o.m.length) o.m.shift(); this.net.send(o);
+    const o = { b: VERSION, i: this.myId, t: Math.round(now), e: E, m: M.slice(-14), v: this.events.slice(-24).map(x => [x[0], ...x[2]]) }; if (this.isLeader) { const c = this.cfg; o.c = [c.mode, c.bots, c.skill, c.limit, c.round, c.over, c.win]; } while (JSON.stringify(o).length > 3900 && o.v.length > 6) o.v.shift(); while (JSON.stringify(o).length > 3950 && o.m.length) o.m.shift(); this.net.send(o);
   }
   receive(m) {
-    try { if (!m || typeof m !== 'object' || typeof m.i !== 'string' || m.i === this.myId || !Array.isArray(m.e) || !this.me) return; const now = performance.now(); let P = this.peers.get(m.i); if (!P) { if (this.peers.size > 11) return; P = { off: -1e15, last: 0, seq: 0, t: now }; this.peers.set(m.i, P); P.fresh = true; }
+    try { if (!m || typeof m !== 'object' || m.b !== VERSION || typeof m.i !== 'string' || m.i === this.myId || !Array.isArray(m.e) || !this.me) return; const now = performance.now(); let P = this.peers.get(m.i); if (!P) { if (this.peers.size > 11) return; P = { off: -1e15, last: 0, seq: 0, t: now }; this.peers.set(m.i, P); P.fresh = true; }
       if (m.t <= P.last) return; P.last = m.t; P.t = now; P.off = Math.max(P.off - .02, m.t - now); const age = cl((now + P.off - m.t) / 1000, 0, .4), num = (x, n) => Array.isArray(x) && x.length === n && x.every(Number.isFinite);
       if (Array.isArray(m.c) && m.i === this.leader && MODES[m.c[0]]) { const [mode, bots, skill, limit, round, over, win] = m.c, ch = round !== this.cfg.round || mode !== this.cfg.mode; Object.assign(this.cfg, { mode, bots: cl(bots | 0, 0, 7), skill: cl(skill | 0, 0, 2), limit: limit | 0 || 15, round, over, win: String(win).slice(0, 20) }); if (ch) this.resetRound(); }
       const ids = new Set(); for (const x of m.e.slice(0, 8)) { const [id, name, team, p, v, q, w, fl, hp, k, dd, lk, thr, ty] = x, type = TYPES[ty] || 'raptor'; if (typeof id !== 'string' || !num(p, 3) || !num(v, 3) || !num(q, 4) || !num(w, 3)) continue; ids.add(id); let e = this.jets.get(id); if (e?.mine) continue; if (!e) { e = this.addJet(id, String(name).slice(0, 16), String(team), false, !!(fl & 16), type); e.peer = m.i; e.fl.p.set(...p); if (!(fl & 16)) this.feed.unshift({ a: '', b: e.name, k: 'joined', t: this.t }); }
