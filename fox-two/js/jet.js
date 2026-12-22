@@ -93,7 +93,7 @@ const PAINT = /* glsl */`
   float soot=0.; for(int i=0;i<2;i++){ vec4 e=uExit[i]; float r=length((P.xy-e.xy)*vec2(1.,1.1)); soot=max(soot,(1.-smoothstep(e.w*1.05,e.w*2.6,r))*smoothstep(e.z-3.4,e.z-.5,P.z)); } soot*=.55+.45*n2.r; col=mix(col,vec3(.030,.026,.023),soot*.62);
   float lead=smoothstep(.55,.92,-n0.z)*smoothstep(.45,.62,n3.a*.6+n2.g*.5); col=mix(col,vec3(.34,.35,.36),lead*.35);
   diffuseColor.rgb=col; float rough=clamp(uRough+(pn.b-.5)*.22+(n3.r-.5)*.18+grime*.22+soot*.25+mark*.08-lead*.12,.16,.95), met=uMetal*(1.-grime*.5)*(1.-soot*.7)*(1.-max(fin,tip)*.7)+lead*.3;
-  float bh=(at.r-.5)*.012*(1.-mark)-seam*.006-riv*.0022+(n3.r-.5)*.012;`;
+  float bh=(at.r-.5)*.012*(1.-mark)-seam*.004-riv*.0022+(n3.r-.5)*.012;`;
 const STEEL = /* glsl */`
   vec3 P=vO, n0=normalize(vN0); vec4 n3=texture2D(tDetail,vec2(atan(n0.y,n0.x)*.9,P.z*.35)), n2=texture2D(tDetail,P.zx*.8+P.y); float ao=vAO; float ze=1e3; vec4 e=uExit[0]; if(distance(P.xy,uExit[1].xy)<distance(P.xy,e.xy)) e=uExit[1]; ze=e.z-P.z;
   float h=clamp(1.-ze/1.25,0.,1.)+(n3.r-.5)*.35; vec3 col=mix(vec3(.27,.265,.26),vec3(.31,.25,.18),smoothstep(.05,.45,h)); col=mix(col,vec3(.19,.155,.19),smoothstep(.42,.72,h)); col=mix(col,vec3(.12,.145,.18),smoothstep(.70,.98,h));
@@ -188,29 +188,4 @@ export function makeMissile(kind = 'IR') {
       RDR: { g: mk([[-1.30, .088], [1.80, .088]].map(([z, r]) => [-z, r]).reverse(), [[-1.86, .0], [-1.80, .018], [-1.60, .052], [-1.42, .078], [-1.30, .088]].map(([z, r]) => [-z, r]).reverse(), [[-.95, .0895, 2], [.35, .0895, 3]], [[1.35, .40, .14, .24, .20], [-.30, .34, .06, .20, .20]], [[-1.81, .04], [-1.80, .086]]), m: [white, st(0xb9b5a6, .5, .05), band, brown, dk, white] } };
   }
   const g = new THREE.Group(), k = mg[kind] || mg.IR; for (const [geo, m] of k.g) g.add(new THREE.Mesh(geo, k.m[m])); return g;
-}
-// ---------- resupply ship
-function crease(g, deg = 34) { // smooth shading with hard edges where faces meet sharply
-  g = g.toNonIndexed(); const p = g.attributes.position, n = p.count, fn = [], map = new Map(), cs = Math.cos(deg * Math.PI / 180), a = V(), b = V(), c = V();
-  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); fn.push(b.clone().sub(a).cross(c.clone().sub(a))); }
-  const key = i => `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`;
-  for (let i = 0; i < n; i++) { const k = key(i); let l = map.get(k); if (!l) map.set(k, l = []); l.push(i / 3 | 0); }
-  const un = fn.map(f => f.clone().normalize()), out = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { const f = i / 3 | 0; a.set(0, 0, 0); for (const j of map.get(key(i))) if (un[f].dot(un[j]) > cs) a.add(fn[j]); a.normalize(); a.toArray(out, i * 3); }
-  g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return g;
-}
-function build(rings, caps = true) { // rings: arrays of equal-length Vector3 loops
-  const pos = [], ix = [], M = rings[0].length; rings.forEach(r => r.forEach(v => pos.push(v.x, v.y, v.z)));
-  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M, c = a + M, d = b + M; ix.push(a, c, b, b, c, d); }
-  if (caps) for (const [i, f] of [[0, 1], [rings.length - 1, 0]]) { const c = V(); rings[i].forEach(v => c.add(v)); c.divideScalar(M); const k = pos.length / 3; pos.push(c.x, c.y, c.z); for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; f ? ix.push(k, a, b) : ix.push(k, b, a); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); return g;
-}
-export function makeCarrier() { // resupply ship
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x5d656b, roughness: .75, metalness: .3 }), dk = document.createElement('canvas'); dk.width = 512; dk.height = 2048; const c = dk.getContext('2d'); c.fillStyle = '#34383b'; c.fillRect(0, 0, 512, 2048); for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${i % 2 ? '0,0,0' : '150,150,150'},.05)`; c.fillRect(Math.random() * 512, Math.random() * 2048, 8 + Math.random() * 20, 60 + Math.random() * 300); } c.strokeStyle = '#c9ccc8'; c.lineWidth = 5; for (const [a, b, d, e] of [[150, 2000, 60, 700], [300, 2000, 210, 700], [300, 900, 300, 60], [400, 900, 420, 60]]) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); } c.setLineDash([40, 30]); c.strokeStyle = '#d8b23c'; c.beginPath(); c.moveTo(225, 2000); c.lineTo(135, 700); c.stroke();
-  const t = new THREE.CanvasTexture(dk); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const top = new THREE.MeshStandardMaterial({ map: t, roughness: .9 });
-  const hull = (w0, w1, y0, y1, l) => { const s = (w, y) => [V(-w, y, l / 2), V(w, y, l / 2), V(w, y, -l * .3), V(w * .55, y, -l * .44), V(0, y, -l / 2), V(-w * .55, y, -l * .44), V(-w, y, -l * .3)]; return crease(build([s(w0, y0), s(w1, y1)].reverse()), 20); };
-  const add = (geo, mt, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y, z); g.add(q); return q; };
-  add(hull(14, 20, -4, 16, 320), m); add(hull(36, 38, 15, 19.4, 330), m); const p = new THREE.PlaneGeometry(70, 285); p.rotateX(-Math.PI / 2); add(p, top, 0, 19.7, 20);
-  const B = (w, h, d, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z); B(10, 14, 34, 30, 26, 20); B(8, 8, 20, 30, 36, 16); B(6, 5, 12, 30, 42, 14); B(1, 22, 1, 30, 52, 14); B(9, 1, 1, 30, 56, 14); B(3, 4, 5, 30, 46, 22);
-  return g;
 }

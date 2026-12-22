@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { groundAt, clearLine, sunAt, HALF } from './world.js';
 import { newFlight, stepFlight, steer, sound, sweepAt } from './flight.js';
 import { TYPES } from './jets.js';
-import { makeJet, makeMissile, makeCarrier } from './jet.js';
+import { makeJet, makeMissile } from './jet.js';
+import { makeCarrier } from './carrier.js';
 import { Ribbon, SMOKE, FIRE, GLOW, SPARK, VAPOR, WISP } from './fx.js';
 import { audio } from './audio.js';
 
@@ -20,7 +21,7 @@ const fwd = (e, o) => o.set(0, 0, -1).applyQuaternion(e.fl.q);
 export class Game {
   constructor(gfx, fx, hooks) {
     Object.assign(this, { gfx, fx, hooks, jets: new Map(), bullets: [], missiles: new Map(), flares: [], t: 0, events: [], seq: 1, seen: new Map(), peers: new Map(), net: null, feed: [], cfg: { mode: 'ffa', bots: 3, skill: 1, limit: 15, round: 1, over: 0, win: '' }, sendT: 0, mid: 0, bodies: [] });
-    const s = makeCarrier(); s.position.set(CARRIER.x, 0, CARRIER.z); gfx.scene.add(s); this.me = null; this.myId = 'solo';
+    const s = makeCarrier(makeJet); s.position.set(CARRIER.x, 0, CARRIER.z); gfx.scene.add(s); this.me = null; this.myId = 'solo';
   }
   // ---------- roster
   addJet(id, name, team, mine, bot, type = 'raptor') {
