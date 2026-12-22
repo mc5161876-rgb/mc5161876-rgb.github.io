@@ -185,11 +185,11 @@ void main(){
   vec2 e=1./uRes; vec3 n=(texture2D(t,u+vec2(e.x,0.)).rgb+texture2D(t,u-vec2(e.x,0.)).rgb+texture2D(t,u+vec2(0.,e.y)).rgb+texture2D(t,u-vec2(0.,e.y)).rgb)*.25; vec3 sh=c/(1.+c),sn=n/(1.+n); sh=clamp(sh+(sh-sn)*.32,0.,.995); c=sh/(1.-sh);
   if(uSpeed>.01){ vec3 b=vec3(0); for(int i=1;i<6;i++) b+=texture2D(t,vUv-p*float(i)*.004*uSpeed*r).rgb; c=mix(c,b/5.,smoothstep(.25,1.4,r)*.8); }
   c+=texture2D(tBloom,vUv).rgb*.026+texture2D(tStreak,vUv).rgb*vec3(.55,.75,1.25)*.020;
-  float ev=clamp(-(texture2D(tLum,vec2(.5)).r)+.35,-1.1,1.0); c*=uExp*exp2(ev*.62);
+  float ev=clamp(-(texture2D(tLum,vec2(.5)).r)+.12,-1.1,1.0); c*=uExp*exp2(ev*.62);
   c=aces(c*1.08); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11));
-  c=mix(c,c*c*(3.-2.*c),.42); c+=(vec3(-.010,.002,.020)*(1.-l)+vec3(.022,.008,-.020)*l)*smoothstep(0.,.25,l);            // cool shadows, warm highlights
+  c=mix(c,c*c*(3.-2.*c),.55); c+=(vec3(-.010,.002,.020)*(1.-l)+vec3(.022,.008,-.020)*l)*smoothstep(0.,.25,l);            // cool shadows, warm highlights
   c=mix(vec3(l),c,.93-.8*clamp(uG*1.4,0.,1.)); 
-  c*=1.-.24*r*r-.05*r; float R=length(p*vec2(1.,.85)); c*=1.-smoothstep(1.35-uG*1.45,1.75-uG*1.45,R)*min(1.,uG*3.); c*=1.-smoothstep(.85,1.,uG);
+  c*=1.-.055*r*r-.05*r; float R=length(p*vec2(1.,.85)); c*=1.-smoothstep(1.35-uG*1.45,1.75-uG*1.45,R)*min(1.,uG*3.); c*=1.-smoothstep(.85,1.,uG);
   c=mix(c,vec3(.55,.02,.0)*(.3+l),uRed*(.35+.4*r)); c+=vec3(.5,.06,.02)*uHit*r*.35;
   c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.020;
   gl_FragColor=vec4(c,1.);
@@ -202,7 +202,7 @@ export class Gfx {
     if (!r.capabilities.isWebGL2) throw new Error('WebGL 2 is required');
     r.getContext().getExtension('EXT_color_buffer_float'); r.getContext().getExtension('OES_texture_float_linear');
     r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.fx = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 120000);
     this.camera.rotation.order = 'YXZ'; this.near = 0;
     this.qs = new THREE.Scene(); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs.add(this.quad);
@@ -223,7 +223,7 @@ export class Gfx {
     this.blurM = mat(BLUR_FRAG, { t: { value: null }, ...pick('tDepth', 'uCam', 'uNF'), uInvPV: { value: this.ipv }, uPrevPV: { value: this.prevPV }, uNear: { value: 0 }, uShut: { value: .5 } });
     this.lumM = mat(LUM_FRAG, { t: { value: null }, tPrev: { value: null }, uK: { value: 1 } }); this.strM = mat(STREAK_FRAG, { t: { value: null }, px: { value: 0 }, first: { value: 0 } });
     this.lum = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }));
-    this.finalU = { t: { value: null }, tBloom: { value: null }, tStreak: { value: null }, tLum: { value: null }, uRes: U.uRes, uTime: U.uTime, uG: { value: 0 }, uRed: { value: 0 }, uHit: { value: 0 }, uExp: { value: 0.62 }, uSpeed: { value: 0 }, uHeat: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
+    this.finalU = { t: { value: null }, tBloom: { value: null }, tStreak: { value: null }, tLum: { value: null }, uRes: U.uRes, uTime: U.uTime, uG: { value: 0 }, uRed: { value: 0 }, uHit: { value: 0 }, uExp: { value: 0.62 }, uSpeed: { value: 0 }, uHeat: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] } };
     this.finalM = mat(FINAL_FRAG, this.finalU); this.fxaaM = mat(FXAA_FRAG, { t: { value: null }, uRes: U.uRes });
     // visible sky dome: sun, thin high cloud and a broken overcast far above the fight
     const HIGH = /* glsl */`vec4 high(vec3 d,vec3 o){ if(d.y<.012) return vec4(0,0,0,1); vec2 q=o.xz+d.xz/d.y*(9200.-o.y); float w=weather4(q*.42+vec2(5e4,2e4)).a, m=texture2D(tDetail,q/21000.).r, f=texture2D(tDetail,vec2(q.x*.8+q.y*.6,q.y*.8-q.x*.6)*vec2(1.,2.4)/30000.).a, g=texture2D(tDetail,q/5200.).r; float s=w+(m-.5)*.42+(f-.5)*.25+(g-.5)*.10; float a=smoothstep(.40,.62,s), th=smoothstep(.46,.92,s); float mu=max(dot(d,uSun),0.); 
