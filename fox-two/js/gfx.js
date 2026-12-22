@@ -4,15 +4,15 @@ import { SUN, HALF, LN, lit, rng } from './world.js';
 
 export const CLOUD_BASE = 2750, CLOUD_TOP = 5000;
 export const U = { // uniforms shared by every material
-  uTime: { value: 0 }, uSun: { value: new THREE.Vector3(...SUN) }, uSunCol: { value: new THREE.Vector3(17.5, 14.4, 10.9) },
+  uTime: { value: 0 }, uWind: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3(...SUN) }, uSunCol: { value: new THREE.Vector3(17.5, 14.4, 10.9) },
   tSky: { value: null }, tWeather: { value: null }, tDetail: { value: null }, tLit: { value: null }, uCam: { value: new THREE.Vector3() },
   tDepth: { value: null }, tCloudD: { value: null }, tCloud: { value: null }, uRes: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2(1, 120000) }, uClouds: { value: 1 },
 };
-export const pick = (...k) => Object.fromEntries(k.map(n => [n, U[n]]));
+export const pick = (...k) => Object.fromEntries((k.includes('uTime') ? [...k, 'uWind'] : k).map(n => [n, U[n]]));
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler3D;
-uniform float uTime; uniform vec3 uSun, uSunCol, uCam; uniform sampler2D tSky, tWeather;
+uniform float uTime; uniform vec2 uWind; uniform vec3 uSun, uSunCol, uCam; uniform sampler2D tSky, tWeather;
 #define PI 3.14159265
 vec2 skyUV(vec3 d){ float e=asin(clamp(d.y,-1.,1.))/(PI*.5); return vec2(atan(d.z,d.x)/(2.*PI)+.5, .5+.5*sign(e)*sqrt(abs(e))); }
 vec3 skyAt(vec3 d){ return textureLod(tSky, skyUV(d), 0.).rgb; }
@@ -30,7 +30,7 @@ vec3 aerial(vec3 c, vec3 p){
   vec3 v=p-uCam; float d=length(v); v/=max(d,1.); float y0=max(uCam.y,0.), dy=max(p.y,0.)-y0;
   vec3 T=exp(-d*HAZE*slab(y0,dy,HAZE_H)); return airR(c,p)*T+hazeLight(v,.8)*(1.-T);
 }
-vec4 weather4(vec2 p){ return textureLod(tWeather,(p+vec2(uTime*9.,uTime*4.))/46000.,0.); }
+vec4 weather4(vec2 p){ return textureLod(tWeather,(p+uWind)/46000.,0.); }
 float cover(vec2 p){ return smoothstep(.44,.68,weather4(p).r); }
 float cloudShade(vec3 p){ vec2 q=p.xz+uSun.xz*(${CLOUD_BASE + 300}.-p.y)/uSun.y; return 1.-.86*smoothstep(.10,.62,cover(q))*step(p.y,${CLOUD_BASE + 300}.); }
 `;
@@ -55,9 +55,10 @@ export function makeDetail() { // r: height, g/b: slope, a: second noise
     d[k * 4] = c(a[k] * 0.9 + 0.5); d[k * 4 + 1] = c(dx * 5 + 0.5); d[k * 4 + 2] = c(dy * 5 + 0.5); d[k * 4 + 3] = c(b[k] * 0.9 + 0.5); }
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
+export let weather; // the same map for the processor, so clouds.js can hide jets where the clouds are drawn
 function makeWeather() { // r: cloud cover, g: how tall the clouds grow, b: valley mist, a: high overcast
   const S = 512, a = periodicFbm(S, 7, 6, 5), b = periodicFbm(S, 2, 3, 8), c = periodicFbm(S, 5, 4, 21), e = periodicFbm(S, 3, 6, 34), d = new Uint8Array(S * S * 4), q = v => Math.max(0, Math.min(255, v * 255));
-  for (let i = 0; i < S * S; i++) { d[i * 4] = q(.50 + a[i] * .72 + b[i] * .50); d[i * 4 + 1] = q(.5 + b[i] * .9 + a[i] * .6); d[i * 4 + 2] = q(.5 + c[i] * 1.1); d[i * 4 + 3] = q(.52 + e[i] * 1.05); }
+  for (let i = 0; i < S * S; i++) { d[i * 4] = q(.50 + a[i] * .72 + b[i] * .50); d[i * 4 + 1] = q(.5 + b[i] * .9 + a[i] * .6); d[i * 4 + 2] = q(.5 + c[i] * 1.1); d[i * 4 + 3] = q(.52 + e[i] * 1.05); } weather = d;
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const NOISE3 = /* glsl */`precision highp float; precision highp int; varying vec2 vUv; uniform float uZ;
@@ -95,7 +96,7 @@ float dens(vec3 p, bool fine){
   float h=(p.y-B)/(T-B); if(h<=0.||h>=1.) return 0.;
   vec4 w=weather4(p.xz); float cov=smoothstep(.44,.68,w.r); if(cov<=.01) return 0.;
   float top=mix(.26,.98,clamp(w.g*1.5-.35,0.,1.)*cov); float prof=smoothstep(0.,.10,h)*(1.-smoothstep(top*.35,top,h)); if(prof<=0.) return 0.;
-  vec3 q=p+vec3(uTime*9.,0.,uTime*4.); vec4 n=textureLod(tNoise,q/5600.,0.); 
+  vec3 q=p+vec3(uWind.x,0.,uWind.y); vec4 n=textureLod(tNoise,q/5600.,0.); 
   float d=re(n.r*mix(.55,1.,prof),1.-cov*.68*prof,1.); if(d<=0.) return 0.;
   if(fine){ vec4 e=textureLod(tNoise,q/930.+vec3(0.,-uTime*.0022,0.),0.); float f=e.g*.45+e.b*.35+e.a*.2; f=mix(1.-f,f,clamp(h*5.,0.,1.)); d=re(d,f*.34*(1.-d*.6),1.); }
   return d;

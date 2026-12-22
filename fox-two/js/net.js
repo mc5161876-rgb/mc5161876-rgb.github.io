@@ -1,7 +1,7 @@
 // Three ways to connect, one message format. Every client simulates its own jet and broadcasts absolute state;
 // events are repeated for a moment with sequence numbers, so lost packets never lose a hit.
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5); // earliest arrival sorts first and leads the match
-export const VERSION = 2; // raise when the map or the packet format changes: older copies then get their own rooms
+export const VERSION = 3; // raise when the map, the damage rules or the packet format change: older copies then get their own rooms
 export const makeCode = () => [...Array(5)].map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
 const base = () => ({ id: rid(), kind: '', status: 'connecting', note: '', on: () => {}, send() {}, close() {} });
 
