@@ -56,7 +56,7 @@ export function makeCarrier(makeJet) {
       float edge(float x,float s,float w){ x=abs(fract(x/s+.5)-.5)*s; return 1.-smoothstep(w,w+fwidth(x)*1.5+.01,x); }`)
       .replace('#include <map_fragment>', /* glsl */`int K=int(vK+.5); vec3 n0=normalize(vNo); vec2 q=abs(n0.x)>.6?vO.zy:vO.xy; vec4 d1=texture2D(tDetail,(n0.y>.5?vO.xz:q)/37.), d2=texture2D(tDetail,(n0.y>.5?vO.xz:q)/6.3), st=texture2D(tDetail,vec2(q.x/2.3,q.y/60.));
         float rough=.62, met=.12, ao=1.; vec3 col=vec3(.165,.180,.190)*(.80+.40*d1.r)*(.88+.24*d2.r); float dist=distance(vW,uCam);
-        if(K==1&&n0.y>.5){ col=texture2D(tDeck,vec2((vO.x+40.)/80.,(vO.z+168.)/336.)).rgb*(.62+.55*d1.r)*(.80+.40*d2.r); float td=edge(vO.x,3.8,.09)*edge(vO.z,3.8,.09); col*=1.-.55*td*exp(-dist/220.); rough=.86-.18*smoothstep(.55,.8,d1.a); met=0.; ao=1.-.55*exp(-max(0.,max(abs(vO.x-29.)-4.6,abs(vO.z-25.)-15.5))*.35); }
+        if(K==1&&n0.y>.5){ col=texture2D(tDeck,vec2((vO.x+40.)/80.,(vO.z+168.)/336.)).rgb*(.74+.36*d1.r)*(.86+.28*d2.r); float td=edge(vO.x,3.8,.09)*edge(vO.z,3.8,.09); col*=1.-.55*td*exp(-dist/220.); rough=.88-.05*d1.a; met=0.; ao=1.-.55*exp(-max(0.,max(abs(vO.x-29.)-4.6,abs(vO.z-25.)-15.5))*.35); }
         else if(K==2){ float f=max(edge(q.x,1.15,.07),step(.93,abs(n0.y))); col=mix(vec3(.012,.016,.018),vec3(.12,.13,.14),f); rough=mix(.08,.6,f); met=mix(.5,.1,f); }
         else if(K==3){ col=vec3(.56,.57,.56)*(.85+.3*d2.r); }
         else if(K==4){ col=vec3(.040,.044,.048)*(.7+.6*d1.r); rough=.8; }
