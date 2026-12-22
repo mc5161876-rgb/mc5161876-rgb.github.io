@@ -13,8 +13,8 @@ import { audio } from './audio.js';
 // Battlefield 6's patch notes give its anti-air launchers 650 damage to a jet from any angle and a one second lock; its jet missiles are not listed.
 // Range, reload, how many are carried and the radar missile's lock time are our estimates, sized for a much bigger map. key is the weapon slot on the keyboard.
 export const WEAPONS = {
-  IR: { name: 'AIM-9X', kind: 'Heat seeker', key: 2, reload: 10, cone: .30, range: 3600, lock: 1, burn: 2.4, acc: 285, g: 40, life: 12, dmg: 650, fov: 1.05 },
-  RDR: { name: 'AIM-120', kind: 'Radar', key: 4, reload: 18, cone: .45, range: 8000, lock: 1.6, burn: 4.6, acc: 215, g: 34, life: 20, dmg: 650, fov: 1.0 },
+  IR: { name: 'AIM-9X', kind: 'Heat seeker', reload: 10, cone: .30, range: 3600, lock: 1, burn: 2.4, acc: 285, g: 40, life: 12, dmg: 650, fov: 1.05 },
+  RDR: { name: 'AIM-120', kind: 'Radar', reload: 18, cone: .45, range: 8000, lock: 1.6, burn: 4.6, acc: 215, g: 34, life: 20, dmg: 650, fov: 1.0 },
 };
 export const SLOTS = ['GUN', 'IR', 'RDR'];
 export const FLARE_TIME = 4, REGEN = { wait: 12, rate: 10, low: 25, slow: 2 }, STUN = { dmg: 450, time: 2.5 }; // repairs: seconds unhurt, % a second, and the slower rate below a quarter
