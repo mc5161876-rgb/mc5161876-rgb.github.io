@@ -1,6 +1,7 @@
 // Match simulation: jets, guns, missiles, countermeasures, AI pilots, scoring and network sync.
 import * as THREE from 'three';
 import { groundAt, clearLine, sunAt, HALF } from './world.js';
+import { inCloud, cloudBetween } from './clouds.js';
 import { newFlight, stepFlight, steer, sound, sweepAt } from './flight.js';
 import { TYPES } from './jets.js';
 import { VERSION } from './net.js';
@@ -9,11 +10,15 @@ import { makeCarrier } from './carrier.js';
 import { Ribbon, SMOKE, FIRE, GLOW, SPARK, VAPOR, WISP } from './fx.js';
 import { audio } from './audio.js';
 
+// Battlefield 6's patch notes give its anti-air launchers 650 damage to a jet from any angle and a one second lock; its jet missiles are not listed.
+// Range, reload, how many are carried and the radar missile's lock time are our estimates, sized for a much bigger map. key is the weapon slot on the keyboard.
 export const WEAPONS = {
-  IR: { name: 'AIM-9X', kind: 'Heat seeker', reload: 11, cone: .30, range: 5200, lock: 1.05, burn: 2.4, acc: 285, g: 40, life: 12, dmg: 62, fov: 1.05 },
-  RDR: { name: 'AIM-120', kind: 'Radar', reload: 20, cone: .62, range: 16000, lock: 2.3, burn: 4.6, acc: 215, g: 30, life: 26, dmg: 88, fov: 1.0 },
+  IR: { name: 'AIM-9X', kind: 'Heat seeker', key: 2, reload: 10, cone: .30, range: 3600, lock: 1, burn: 2.4, acc: 285, g: 40, life: 12, dmg: 650, fov: 1.05 },
+  RDR: { name: 'AIM-120', kind: 'Radar', key: 4, reload: 18, cone: .45, range: 8000, lock: 1.6, burn: 4.6, acc: 215, g: 34, life: 20, dmg: 650, fov: 1.0 },
 };
-export const CARRIER = new THREE.Vector3(13300, 20, -9000), LOWALT = 60, FLARE_CD = 9, EDGE = HALF - 3500;
+export const SLOTS = ['GUN', 'IR', 'RDR'];
+export const FLARE_TIME = 4, REGEN = { wait: 12, rate: 10, low: 25, slow: 2 }, STUN = { dmg: 450, time: 2.5 }; // repairs: seconds unhurt, % a second, and the slower rate below a quarter
+export const CARRIER = new THREE.Vector3(13300, 20, -9000), LOWALT = 30, EDGE = HALF - 3500;
 export const MODES = { ffa: 'Free for all', teams: 'Two teams', coop: 'Everyone vs AI' };
 const NAMES = ['Viper', 'Hawk', 'Reaper', 'Ghost', 'Talon', 'Saber', 'Cobra', 'Raptor'], SKILL = [{ g: .62, aim: .030, react: 1.7, flare: .35, lock: 1.9 }, { g: .82, aim: .015, react: 1.0, flare: .75, lock: 1.35 }, { g: 1, aim: .006, react: .5, flare: .95, lock: 1 }];
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), qa = new THREE.Quaternion(), cl = (x, l, h) => x < l ? l : x > h ? h : x, R = (x, k = 100) => Math.round(x * k) / k, DT = 1 / 120;
@@ -26,12 +31,12 @@ export class Game {
   }
   // ---------- roster
   addJet(id, name, team, mine, bot, type = 'raptor') {
-    const e = { id, name, team, mine, bot, type, pick: type, fl: newFlight(type), hp: 100, alive: false, kills: 0, deaths: 0, ctl: { pitch: 0, roll: 0, yaw: 0, thr: .8, ab: false }, gun: false, heat: 0, hot: false, gunT: 0, ammo: { IR: 0, RDR: 0 }, rel: { IR: 0, RDR: 0 }, wpn: 'IR', lock: { tgt: null, p: 0, on: false }, flare: 0, flareT: 0, flareQ: 0, jam: 0, prot: 0, respawn: 0, snaps: null, err: V(), acc: V(), ai: null, by: null, byT: -99, smoke: 0, rib: null, flags: 0, lk: '', vap: 0, fireT: 0 };
+    const e = { id, name, team, mine, bot, type, pick: type, fl: newFlight(type), hp: 100, alive: false, kills: 0, deaths: 0, ctl: { pitch: 0, roll: 0, yaw: 0, thr: .8, ab: false }, gun: false, heat: 0, hot: false, gunT: 0, ammo: { IR: 0, RDR: 0 }, rel: { IR: 0, RDR: 0 }, wpn: bot ? 'IR' : 'GUN', calm: 0, stun: 0, hid: false, hidT: 0, lock: { tgt: null, p: 0, on: false }, flare: 0, flareT: 0, flareQ: 0, jam: 0, prot: 0, respawn: 0, snaps: null, err: V(), acc: V(), ai: null, by: null, byT: -99, smoke: 0, rib: null, flags: 0, lk: '', vap: 0, fireT: 0 };
     this.jets.set(id, e); this.paint(e); return e;
   }
   hostile(x, y) { return x !== y && x.team !== y.team; }
   paint(e) { const col = this.me && this.hostile(this.me, e) ? '#c23a28' : '#2f7fd0'; if (e.col === col && e.look === e.type) return; e.col = col; e.look = e.type; e.mesh?.dispose(); e.mesh = makeJet(col, this.gfx.fx, e.type); if (!e.mesh.userData.type) e.mesh.scale.setScalar(e.fl.J.scale); /* one shared model, resized, until each type has its own */ e.mesh.visible = false; this.gfx.scene.add(e.mesh); e.rib ||= [new Ribbon(this.gfx.fx), new Ribbon(this.gfx.fx)]; }
-  arm(e, k) { if (!e.fl.J.load[k]) return false; e.wpn = k; e.lock.p = 0; return true; }
+  arm(e, k) { if (k !== 'GUN' && !e.fl.J.load[k]) return false; e.wpn = k; e.lock.p = 0; return true; }
   drop(id) { const e = this.jets.get(id); if (!e) return; e.mesh.dispose(); e.rib.forEach(r => r.dispose()); this.jets.delete(id); }
   join(name, net, type) {
     this.net = net; this.myId = net?.id || 'solo'; if (net) net.on = m => this.receive(m);
@@ -52,13 +57,13 @@ export class Game {
     e.type = e.bot ? TYPES[Math.random() * TYPES.length | 0] : e.pick;
     const foes = [...this.jets.values()].filter(o => o.alive && this.hostile(e, o)); let best = null, bs = -1;
     for (let i = 0; i < 14; i++) { const an = Math.random() * 6.283, r = 5000 + Math.random() * 7000, x = Math.cos(an) * r, z = 1500 + Math.sin(an) * r, y = Math.max(1900, groundAt(x, z) + 900) + Math.random() * 700; let m = 6500; for (const f of foes) m = Math.min(m, Math.hypot(f.fl.p.x - x, f.fl.p.z - z)); if (this.cfg.mode !== 'ffa') { const side = e.team === 'A' ? 1 : -1; m += Math.sign(x) === side ? 5000 : 0; } if (m > bs) { bs = m; best = [x, y, z]; } }
-    const f = e.fl = newFlight(e.type), J = f.J; this.paint(e); if (!J.load[e.wpn]) e.wpn = 'IR'; f.p.set(...best); a.set(-best[0], 0, 1500 - best[2]).normalize(); f.v.copy(a).multiplyScalar(255); f.q.setFromUnitVectors(b.set(0, 0, -1), a); if (a.z > .999) f.q.set(0, 1, 0, 0); { const yw = Math.atan2(-a.x, -a.z); f.q.setFromAxisAngle(b.set(0, 1, 0), yw); }
-    Object.assign(e, { hp: 100, alive: true, ammo: { ...J.load }, rel: { IR: 0, RDR: 0 }, flare: J.flares, flareT: 0, flareQ: 0, heat: 0, hot: false, prot: 4, by: null, byT: -99, vap: 0 }); e.lock = { tgt: null, p: 0, on: false }; e.ctl.thr = .85; e.ctl.ab = false; if (e === this.me) this.hooks.spawned?.(e);
+    const f = e.fl = newFlight(e.type), J = f.J; this.paint(e); e.wpn = e.bot ? 'IR' : 'GUN'; f.p.set(...best); a.set(-best[0], 0, 1500 - best[2]).normalize(); f.v.copy(a).multiplyScalar(255); f.q.setFromUnitVectors(b.set(0, 0, -1), a); if (a.z > .999) f.q.set(0, 1, 0, 0); { const yw = Math.atan2(-a.x, -a.z); f.q.setFromAxisAngle(b.set(0, 1, 0), yw); }
+    Object.assign(e, { hp: 100, alive: true, ammo: { ...J.load }, rel: { IR: 0, RDR: 0 }, flare: 1, flareT: 0, calm: 0, stun: 0, jam: 0, flareQ: 0, heat: 0, hot: false, prot: 4, by: null, byT: -99, vap: 0 }); e.lock = { tgt: null, p: 0, on: false }; e.ctl.thr = .85; e.ctl.ab = false; if (e === this.me) this.hooks.spawned?.(e);
   }
   // ---------- combat
   emit(...x) { this.events.push([this.seq++, performance.now(), x]); this.handle(x, true); }
   hurt(e, dmg, by, kind) { // only the machine that flies the jet decides its damage
-    if (!e.mine || !e.alive || e.prot > 0) return; dmg *= 100 / e.fl.J.hp; e.hp -= dmg; const s = this.jets.get(by); if (s && s !== e) { e.by = by; e.byT = this.t; } if (e === this.me) this.hooks.hurt?.(dmg, s, kind); if (e.hp <= 0) this.die(e, kind);
+    if (!e.mine || !e.alive || e.prot > 0) return; if (dmg >= STUN.dmg && kind !== 'ram') e.stun = STUN.time; dmg *= 100 / e.fl.J.hp; e.hp -= dmg; e.calm = 0; const s = this.jets.get(by); if (s && s !== e) { e.by = by; e.byT = this.t; } if (e === this.me) this.hooks.hurt?.(dmg, s, kind); if (e.hp <= 0) this.die(e, kind);
   }
   die(e, kind) { if (!e.alive) return; const k = this.t - e.byT < 12 ? e.by : null; this.emit('D', e.id, k || '', kind); }
   handle(x, own) {
@@ -74,23 +79,25 @@ export class Game {
   }
   popFlares(e) { if (e.flare < 1 || e.flareQ > 0 || !e.alive) return false; e.flare--; this.emit('F', e.id); return true; }
   dropFlares(e) {
-    e.flareQ = 8; e.flareQT = 0; e.jam = 1.6;
-    for (const m of this.missiles.values()) if (m.mine && m.tgt === e.id) { const D = m.p.distanceTo(e.fl.p), beam = 1 - Math.abs(fwd(e, a).dot(b.copy(m.v).normalize())); let p = m.type === 'IR' ? .74 - (e.fl.ab > .5 ? .27 : 0) + beam * .15 : .2 + beam * .35; if (D < 260) p *= .35; else if (D > 2600) p *= .6; if (Math.random() < p) m.fool = .12 + Math.random() * .3; }
+    e.flareQ = 8; e.flareQT = 0; e.jam = FLARE_TIME; e.flared = this.t; let forced = false; // flares always work: every missile in the air goes for them and nobody can lock until they burn out
+    for (const m of this.missiles.values()) if (m.mine && m.tgt === e.id && !m.decoy) { m.fool = .1 + Math.random() * .15; if (m.own === this.myId) forced = true; } if (forced) this.hooks.forced?.(e);
   }
   fireGun(e, real) {
-    const s = e.side = -(e.side || 1); const f = fwd(e, c), p = a.set(...e.fl.J.muzzle).applyQuaternion(e.fl.q).add(e.fl.p); const v = f.clone().multiplyScalar(700).add(e.fl.p).sub(p).normalize().multiplyScalar(1030).add(e.fl.v).add(this.fx.rand(3.2)); this.bullets.push({ p: p.clone(), v, t: 0, own: e, real, tr: (e.tc = (e.tc || 0) + 1) % 2 === 0 });
+    const s = e.side = -(e.side || 1); const f = fwd(e, c), p = a.set(...e.fl.J.muzzle).applyQuaternion(e.fl.q).add(e.fl.p); const v = f.clone().multiplyScalar(700).add(e.fl.p).sub(p).normalize().multiplyScalar(1030).add(e.fl.v).add(this.fx.rand(3.2)); this.bullets.push({ p: p.clone(), v, t: 0, own: e, real, tr: true });
     this.fx.put(GLOW, p.addScaledVector(f, 1.1), e.fl.v, .035, 1.5, .7, 60, 27, 8); if (s > 0) this.fx.put(SMOKE, p, b.copy(e.fl.v).multiplyScalar(.9), .22, .3, 1.5, .5, .48, .46, .16);
   }
-  canLock(e, o, W) { a.subVectors(o.fl.p, e.fl.p); const D = a.length(), an = Math.acos(cl(a.dot(fwd(e, b)) / D, -1, 1)); let r = W.range * (W === WEAPONS.RDR ? e.fl.J.radar : 1); if (W === WEAPONS.IR) { const tail = fwd(o, b).dot(a) / D; r *= (.55 + .45 * Math.max(0, tail)) * (1 + .35 * o.fl.ab) * (o.fl.J.ir || 1); } if (D > r || an > W.cone || o.jam > 0 || o.prot > 0) return 0; if (o.fl.p.y - groundAt(o.fl.p.x, o.fl.p.z) < LOWALT) return 0; return clearLine(e.fl.p, o.fl.p) ? 1 : 0; }
+  range(e, o, k) { return WEAPONS[k].range * (k === 'RDR' ? e.fl.J.radar : o.fl.J.ir || 1); }
+  low(e) { return e.fl.p.y - groundAt(e.fl.p.x, e.fl.p.z) < LOWALT; }
+  canLock(e, o, W) { a.subVectors(o.fl.p, e.fl.p); const D = a.length(), an = Math.acos(cl(a.dot(fwd(e, b)) / D, -1, 1)); if (D > this.range(e, o, e.wpn) || an > W.cone || o.jam > 0 || o.prot > 0 || this.low(o)) return 0; return clearLine(e.fl.p, o.fl.p) && !cloudBetween(e.fl.p, o.fl.p) ? 1 : 0; }
   updateLock(e, dt, mult = 1) {
     const W = WEAPONS[e.wpn], L = e.lock; let o = L.tgt && this.jets.get(L.tgt); if (o && (!o.alive || !this.hostile(e, o))) o = null;
     if (!o || L.p <= 0 && !L.manual) { let bs = 1e9; for (const x of this.jets.values()) if (x.alive && this.hostile(e, x)) { a.subVectors(x.fl.p, e.fl.p); const D = a.length(), an = Math.acos(cl(a.dot(fwd(e, b)) / D, -1, 1)), s = an * 9000 + D * .6; if (D < 24000 && s < bs) { bs = s; o = x; } } }
-    if (!o) { L.tgt = null; L.p = 0; L.on = false; return; } if (L.tgt !== o.id) { L.tgt = o.id; L.p = 0; }
+    if (!o) { L.tgt = null; L.p = 0; L.on = false; return; } if (L.tgt !== o.id) { L.tgt = o.id; L.p = 0; } if (!W || o.jam > 0) { L.p = 0; L.on = false; if (!W) return; }
     L.ct = (L.ct || 0) - dt; if (L.ct <= 0) { L.can = this.canLock(e, o, W); L.ct = .1; } L.p = cl(L.p + (L.can && e.ammo[e.wpn] > 0 ? dt / (W.lock * mult * (e.wpn === 'RDR' && e.fl.J.lock || 1)) : -dt * 1.8), 0, 1); L.on = L.p >= 1; if (L.p === 0 && !L.can && L.manual && this.t - L.manual > 6) L.manual = 0;
   }
   cycle(e) { const l = [...this.jets.values()].filter(x => x.alive && this.hostile(e, x)).sort((x, y) => { const an = o => { a.subVectors(o.fl.p, e.fl.p).normalize(); return -a.dot(fwd(e, b)); }; return an(x) - an(y); }); if (!l.length) return; const i = l.findIndex(x => x.id === e.lock.tgt); e.lock = { tgt: l[(i + 1) % l.length].id, p: 0, on: false, manual: this.t }; }
   launch(e) {
-    const W = WEAPONS[e.wpn], k = e.wpn; if (!e.alive || e.ammo[k] < 1 || !e.lock.on || e.fireT > 0) return false; e.ammo[k]--; e.fireT = .55; e.prot = 0; if (e.rel[k] <= 0) e.rel[k] = W.reload; const sd = (e.ammo[k] % 2 ? 1 : -1), rl = e.fl.J.rail, p = V().set(sd * rl[0], rl[1], rl[2]).applyQuaternion(e.fl.q).add(e.fl.p);
+    const W = WEAPONS[e.wpn], k = e.wpn; if (!W || !e.alive || e.ammo[k] < 1 || !e.lock.on || e.fireT > 0) return false; e.ammo[k]--; e.fireT = 1; e.prot = 0; e.calm = 0; if (e.rel[k] <= 0) e.rel[k] = W.reload; const sd = (e.ammo[k] % 2 ? 1 : -1), rl = e.fl.J.rail, p = V().set(sd * rl[0], rl[1], rl[2]).applyQuaternion(e.fl.q).add(e.fl.p);
     this.addMissile({ id: e.id + ':' + (this.mid++), type: k, own: e.id, tgt: e.lock.tgt, p, v: e.fl.v.clone().addScaledVector(fwd(e, a), 18), t: 0, mine: true }); if (e === this.me) audio.burst('missile'); return true;
   }
   addMissile(m) { m.mesh = makeMissile(m.type); this.gfx.scene.add(m.mesh); m.lp = m.p.clone(); m.sm = 0; m.err = V(); this.missiles.set(m.id, m); if (!m.mine) audio.burst('missile', m.p.distanceTo(this.gfx.camera.position)); return m; }
@@ -102,10 +109,9 @@ export class Game {
     const sp = m.v.length(), dir = d.copy(m.v).divideScalar(sp), h = Math.max(0, m.p.y), dn = Math.exp(-h / 9000); let acc = m.t > .25 && m.t < W.burn + .25 ? W.acc : 0; acc -= sp * sp * .000155 * dn;
     if (T && m.t > .3) {
       a.subVectors(T, m.p); const D = a.length(); if (Math.acos(cl(a.dot(dir) / D, -1, 1)) > W.fov) { m.tgt = ''; m.decoy = null; T = null; } else {
-        if (m.type === 'RDR' && !m.decoy && D > 700) { const rad = Math.abs(tv.dot(a) / D); if (rad < 38 && T.y < m.p.y) m.notch = (m.notch || 0) + dt; else m.notch = 0; if (m.notch > 1.1) m.tgt = ''; }
         b.subVectors(tv, m.v); const w = c.crossVectors(a, b).divideScalar(D * D), vc = -b.dot(a) / D; const n = w.cross(dir).multiplyScalar(4.2 * Math.max(vc, 200)); n.y += 9.81; const lim = W.g * 9.81 * cl(sp / 520, .15, 1), l = n.length(); if (l > lim) n.multiplyScalar(lim / l); m.v.addScaledVector(n, dt); acc -= Math.min(l, lim) * .10;
         // proximity fuse on the relative path through this step
-        if (m.t > .5) { const s = cl(-a.dot(b) / Math.max(1, b.lengthSq()), 0, dt), miss = a.addScaledVector(b, s).length(); if (miss < 11) { if (!m.decoy && e) { this.emit('H', e.id, Math.round(W.dmg * cl(1.15 - miss / 16, .4, 1)), m.type, m.own); if (this.jets.get(m.own) === this.me) this.hooks.hitmark?.(true); } this.killMissile(m, true); return; } }
+        if (m.t > .5) { const s = cl(-a.dot(b) / Math.max(1, b.lengthSq()), 0, dt), miss = a.addScaledVector(b, s).length(); if (miss < 11) { if (!m.decoy && e) { this.emit('H', e.id, W.dmg, m.type, m.own); if (this.jets.get(m.own) === this.me) this.hooks.hitmark?.(true); } this.killMissile(m, true); return; } }
       }
     }
     m.v.addScaledVector(dir, acc * dt); if (!T) m.v.y -= 9.81 * dt; m.p.addScaledVector(m.v, dt); m.burn = m.t < W.burn + .25; if (m.t > W.life || (m.t > W.burn && sp < 180) || m.p.y < groundAt(m.p.x, m.p.z)) this.killMissile(m, true);
@@ -115,14 +121,14 @@ export class Game {
     const A = e.ai, S = SKILL[this.cfg.skill], f = e.fl, C = e.ctl; A.t -= dt; A.cd -= dt; A.fl -= dt;
     let inc = null, id = 1e9; for (const m of this.missiles.values()) if (m.tgt === e.id) { const D = m.p.distanceTo(f.p); if (D < id) { id = D; inc = m; } }
     if (A.t <= 0) {
-      A.t = .12; let o = A.tgt && this.jets.get(A.tgt); if (!o?.alive || !this.hostile(e, o) || Math.random() < .02) { o = null; let bs = 1e9; for (const x of this.jets.values()) if (x.alive && this.hostile(e, x)) { const D = x.fl.p.distanceTo(f.p) * (.75 + Math.random() * .5); if (D < bs) { bs = D; o = x; } } A.tgt = o?.id || null; }
+      A.t = .12; let o = A.tgt && this.jets.get(A.tgt); if (!o?.alive || !this.hostile(e, o) || Math.random() < (o.hp < 70 ? .002 : .012)) { o = null; let bs = 1e9; for (const x of this.jets.values()) if (x.alive && this.hostile(e, x)) { const D = x.fl.p.distanceTo(f.p) * (.75 + Math.random() * .5) * (.55 + .0045 * x.hp); if (D < bs) { bs = D; o = x; } } A.tgt = o?.id || null; }
       e.gun = false; C.thr = 1; C.ab = false; const ph = this.t * .7 + e.name.length;
       if (inc && id < 6500 && id / Math.max(200, inc.v.length()) < 7) { a.copy(inc.v).setY(0).normalize(); b.set(-a.z, 0, a.x); if (b.dot(f.v) < 0) b.negate(); A.dir.copy(b).setY(id < 1800 ? .55 : -.18).normalize(); C.ab = id > 2200; if (id / inc.v.length() < 2.6 / Math.max(.6, S.react) && A.fl <= 0) { A.fl = 1.1; if (Math.random() < S.flare) this.popFlares(e); } }
       else if (o) {
         a.subVectors(o.fl.p, f.p); const D = a.length(), tf = D / (1030 + f.v.length() * .2); b.copy(o.fl.p).addScaledVector(b.subVectors(o.fl.v, f.v), D < 1700 ? tf : 0); b.copy(o.fl.p).addScaledVector(c.subVectors(o.fl.v, f.v), D < 1700 ? tf : 0); if (D < 1700) b.y += 4.9 * tf * tf;
         A.off.set(Math.sin(ph * 2.3), Math.sin(ph * 3.1), Math.sin(ph * 1.7)).multiplyScalar(D * S.aim * (D < 1700 ? 1 : .3)); A.dir.copy(b).add(A.off).sub(f.p).normalize(); const an = Math.acos(cl(fwd(e, c).dot(A.dir), -1, 1)); e.gun = D < 950 && an < .028 && !e.hot; const V0 = f.v.length(); C.thr = D < 500 && V0 > o.fl.v.length() + 15 ? .15 : an > .5 && V0 > f.J.corner[1] + 40 ? .35 : 1; C.ab = D > 3000 || V0 < f.J.corner[0] + 30; const w = e.ammo.RDR > 0 && D > (f.J.load.RDR > 2 ? 2800 : 4800) ? 'RDR' : 'IR'; if (w !== e.wpn) this.arm(e, w);
         if (D < 160 && an < .6) { A.dir.y += .6; A.dir.normalize(); }
-        if (e.lock.on && e.lock.tgt === o.id && A.cd <= 0) { let n = 0; for (const m of this.missiles.values()) if (m.tgt === o.id) n++; if (n < 2 && (e.wpn === 'IR' || D < 10500) && this.launch(e)) A.cd = 5 + Math.random() * 6 * S.react; }
+        if (e.lock.on && e.lock.tgt === o.id && (A.cd <= 0 || this.t - (o.flared ?? -99) < o.fl.J.flareCd && this.t - (A.shot ?? -99) > S.react + 1)) { /* once the flares are spent, press the attack */ let n = 0; for (const m of this.missiles.values()) if (m.tgt === o.id) n++; if (n < 2 && (e.wpn === 'IR' || D < 10500) && this.launch(e)) { A.cd = 5 + Math.random() * 6 * S.react; A.shot = this.t; } }
       } else A.dir.set(-f.p.x - f.p.z, 0, -f.p.z + f.p.x).setY(0).normalize();
       if (Math.max(Math.abs(f.p.x), Math.abs(f.p.z)) > EDGE - 3000) A.dir.set(-f.p.x, 0, -f.p.z).normalize(); if (f.p.y > 8500) A.dir.y = Math.min(A.dir.y, -.15);
       A.pull = false; for (const s of [1.2, 2.5, 4, 6]) { a.copy(f.p).addScaledVector(f.v, s); if (a.y < groundAt(a.x, a.z) + 170) { A.pull = true; A.dir.copy(f.v).setY(0).normalize().setY(s < 3 ? 1.6 : .7).normalize(); C.ab = true; e.gun = false; break; } }
@@ -134,19 +140,19 @@ export class Game {
     dt = Math.min(dt, .25); this.t += dt; const now = performance.now(); this.botT = (this.botT || 0) - dt; if (this.botT <= 0 && this.me) { this.botT = .4; this.manageBots(); for (const [k, p] of this.peers) if (now - p.t > 7000) { this.peers.delete(k); for (const e of [...this.jets.values()]) if (e.peer === k) { this.feed.unshift({ a: '', b: e.name, k: 'left', t: this.t }); this.drop(e.id); } } }
     const n = Math.max(1, Math.ceil(dt / DT)), h = dt / n;
     for (const e of this.jets.values()) {
-      e.jam -= dt; e.fireT -= dt; if (e.flareQ > 0 && (e.flareQT -= dt) <= 0) { e.flareQ--; e.flareQT = .075; const s = e.flareQ % 2 ? 1 : -1; this.flares.push({ own: e.id, p: a.set(s * .8, -.7, 5).applyQuaternion(e.fl.q).add(e.fl.p).clone(), v: b.set(s * (16 + Math.random() * 12), -14 - Math.random() * 10, 6).applyQuaternion(e.fl.q).addScaledVector(e.fl.v, .86).clone(), t: 0 }); if (e.flareQ % 3 === 0) audio.burst('flare', e.fl.p.distanceTo(this.gfx.camera.position)); }
+      e.jam -= dt; e.fireT -= dt; if ((e.hidT -= dt) <= 0) { e.hidT = .2 + Math.random() * .1; e.hid = e.alive && inCloud(e.fl.p); } if (e.flareQ > 0 && (e.flareQT -= dt) <= 0) { e.flareQ--; e.flareQT = .075; const s = e.flareQ % 2 ? 1 : -1; this.flares.push({ own: e.id, p: a.set(s * .8, -.7, 5).applyQuaternion(e.fl.q).add(e.fl.p).clone(), v: b.set(s * (16 + Math.random() * 12), -14 - Math.random() * 10, 6).applyQuaternion(e.fl.q).addScaledVector(e.fl.v, .86).clone(), t: 0 }); if (e.flareQ % 3 === 0) audio.burst('flare', e.fl.p.distanceTo(this.gfx.camera.position)); }
       if (e.mine) {
-        if (!e.alive) { if (!this.cfg.over && (e.respawn -= dt) <= 0) this.spawn(e); continue; } const f = e.fl, J = f.J, dm = cl((55 - e.hp) / 70, 0, .75);
-        for (const k in WEAPONS) if (e.ammo[k] < J.load[k] && (e.rel[k] -= dt) <= 0) { e.ammo[k]++; e.rel[k] = e.ammo[k] < J.load[k] ? WEAPONS[k].reload : 0; } if (e.flare < J.flares && (e.flareT += dt) > FLARE_CD) { e.flare++; e.flareT = 0; }
-        if (Math.hypot(f.p.x - CARRIER.x, f.p.z - CARRIER.z) < 1600 && f.p.y < 700) { e.hp = Math.min(100, e.hp + 2200 / J.hp * dt); e.sup = 1; if (Math.floor(this.t) !== e.supT) { e.supT = Math.floor(this.t); for (const k in WEAPONS) e.ammo[k] = Math.min(J.load[k], e.ammo[k] + 1); e.flare = Math.min(J.flares, e.flare + 1); } } else e.sup = 0;
-        if (e.bot) this.think(e, dt); else this.updateLock(e, dt); if (e.gun) e.prot = 0; else e.prot -= dt;
+        if (!e.alive) { if (!this.cfg.over && (e.respawn -= dt) <= 0) this.spawn(e); continue; } const f = e.fl, J = f.J, dm = e.stun > 0 ? .75 : e.hp < REGEN.low ? .3 : 0; e.stun -= dt; e.calm += dt; if (e.calm > REGEN.wait && e.hp < 100) e.hp = Math.min(100, e.hp + (e.hp < REGEN.low ? REGEN.slow : REGEN.rate) * dt); if (e.stun > 0) e.ctl.ab = false;
+        for (const k in WEAPONS) if (e.ammo[k] < J.load[k] && (e.rel[k] -= dt) <= 0) { e.ammo[k]++; e.rel[k] = e.ammo[k] < J.load[k] ? WEAPONS[k].reload : 0; } if (e.flare < 1 && (e.flareT += dt) > J.flareCd) { e.flare++; e.flareT = 0; }
+        if (Math.hypot(f.p.x - CARRIER.x, f.p.z - CARRIER.z) < 1600 && f.p.y < 700) { e.hp = Math.min(100, e.hp + 22000 / J.hp * dt); e.sup = 1; if (Math.floor(this.t) !== e.supT) { e.supT = Math.floor(this.t); for (const k in WEAPONS) e.ammo[k] = Math.min(J.load[k], e.ammo[k] + 1); if (e.flare < 1) e.flareT += J.flareCd * .4; } } else e.sup = 0;
+        if (e.bot) this.think(e, dt); else this.updateLock(e, dt); if (e.gun) e.prot = e.calm = 0; else e.prot -= dt;
         for (let i = 0; i < n; i++) { if (e.bot && i) steer(f, e.ai.dir, e.ctl), e.ctl.pitch = Math.min(e.ctl.pitch, e.ai.pull ? 1 : SKILL[this.cfg.skill].g); stepFlight(f, e.ctl, h, dm); }
         const gr = groundAt(f.p.x, f.p.z); if (f.p.y < gr + 2.5) { f.p.y = gr + 3; this.fx.splash(f.p, gr < 1); this.emit('D', e.id, this.t - e.byT < 12 ? e.by : '', 'crash'); continue; } if (Math.abs(f.p.x - CARRIER.x) < 40 && Math.abs(f.p.z - CARRIER.z) < 168 && f.p.y < 24) { this.die(e, 'crash'); continue; }
         const ed = Math.max(Math.abs(f.p.x), Math.abs(f.p.z)); e.out = ed > EDGE ? (e.out || 0) + dt : 0; if (e.out > 14) { e.by = null; this.die(e, 'edge'); continue; } if (f.p.y > 14000) f.v.y = Math.min(f.v.y, 0);
-        for (const o of this.jets.values()) if (o !== e && o.alive && e.prot <= 0 && o.prot <= 0 && o.fl.p.distanceToSquared(f.p) < 90) { this.hurt(e, 200, o.id, 'ram'); break; } if (!e.alive) continue;
+        for (const o of this.jets.values()) if (o !== e && o.alive && e.prot <= 0 && o.prot <= 0 && o.fl.p.distanceToSquared(f.p) < 90) { this.hurt(e, 2000, o.id, 'ram'); break; } if (!e.alive) continue;
       } else this.dead(e, now, dt);
       if (!e.alive) continue;
-      const fire = e.gun && !e.hot; if (e.mine) { e.heat = cl(e.heat + (fire ? dt / e.fl.J.heat : -dt / e.fl.J.cool), 0, 1); if (e.heat >= 1) e.hot = true; if (e.hot && e.heat < .35) e.hot = false; } if (fire) { e.gunT += dt; while (e.gunT > 1 / 60) { e.gunT -= 1 / 60; this.fireGun(e, e.mine); } } e.firing = fire;
+      const fire = e.gun && !e.hot; if (e.mine) { e.heat = cl(e.heat + (fire ? dt / e.fl.J.heat : -dt / e.fl.J.cool), 0, 1); if (e.heat >= 1) e.hot = true; if (e.hot && e.heat < .35) e.hot = false; } if (fire) { e.gunT += dt; const gap = 60 / e.fl.J.rpm; while (e.gunT > gap) { e.gunT -= gap; this.fireGun(e, e.mine); } } e.firing = fire;
     }
     for (let i = this.bullets.length; i--;) { const s = this.bullets[i]; s.t += dt; a.copy(s.v).multiplyScalar(dt); let gone = s.t > 1.75;
       if (s.real && !gone) for (const o of this.jets.values()) if (o.alive && this.hostile(s.own, o) && o.fl.p.distanceToSquared(s.p) < 90000) { // segment against the airframe, in the target's frame
@@ -162,7 +168,7 @@ export class Game {
   }
   // ---------- network
   transmit(now) {
-    const E = []; for (const e of this.jets.values()) if (e.mine) { const f = e.fl; E.push([e.id, e.name, e.team, [R(f.p.x, 20), R(f.p.y, 20), R(f.p.z, 20)], [R(f.v.x, 10), R(f.v.y, 10), R(f.v.z, 10)], [R(f.q.x, 1e4), R(f.q.y, 1e4), R(f.q.z, 1e4), R(f.q.w, 1e4)], [R(f.w.x), R(f.w.y), R(f.w.z)], (e.alive ? 1 : 0) | (f.ab > .5 ? 2 : 0) | (e.firing ? 4 : 0) | (e.prot > 0 ? 8 : 0) | (e.bot ? 16 : 0), Math.round(e.hp), e.kills, e.deaths, e.lock.p > .15 ? e.lock.tgt : '', R(f.eng), TYPES.indexOf(e.type)]); }
+    const E = []; for (const e of this.jets.values()) if (e.mine) { const f = e.fl; E.push([e.id, e.name, e.team, [R(f.p.x, 20), R(f.p.y, 20), R(f.p.z, 20)], [R(f.v.x, 10), R(f.v.y, 10), R(f.v.z, 10)], [R(f.q.x, 1e4), R(f.q.y, 1e4), R(f.q.z, 1e4), R(f.q.w, 1e4)], [R(f.w.x), R(f.w.y), R(f.w.z)], (e.alive ? 1 : 0) | (f.ab > .5 ? 2 : 0) | (e.firing ? 4 : 0) | (e.prot > 0 ? 8 : 0) | (e.bot ? 16 : 0) | (e.lock.on ? 32 : 0), Math.round(e.hp), e.kills, e.deaths, e.lock.p > .15 ? e.lock.tgt : '', R(f.eng), TYPES.indexOf(e.type)]); }
     const M = []; for (const m of this.missiles.values()) if (m.mine) M.push([m.id, m.type, m.decoy ? '' : m.tgt, [R(m.p.x, 5), R(m.p.y, 5), R(m.p.z, 5)], [Math.round(m.v.x), Math.round(m.v.y), Math.round(m.v.z)], m.burn ? 1 : 0]);
     const o = { b: VERSION, i: this.myId, t: Math.round(now), e: E, m: M.slice(-14), v: this.events.slice(-24).map(x => [x[0], ...x[2]]) }; if (this.isLeader) { const c = this.cfg; o.c = [c.mode, c.bots, c.skill, c.limit, c.round, c.over, c.win]; } while (JSON.stringify(o).length > 3900 && o.v.length > 6) o.v.shift(); while (JSON.stringify(o).length > 3950 && o.m.length) o.m.shift(); this.net.send(o);
   }
@@ -172,7 +178,7 @@ export class Game {
       if (Array.isArray(m.c) && m.i === this.leader && MODES[m.c[0]]) { const [mode, bots, skill, limit, round, over, win] = m.c, ch = round !== this.cfg.round || mode !== this.cfg.mode; Object.assign(this.cfg, { mode, bots: cl(bots | 0, 0, 7), skill: cl(skill | 0, 0, 2), limit: limit | 0 || 15, round, over, win: String(win).slice(0, 20) }); if (ch) this.resetRound(); }
       const ids = new Set(); for (const x of m.e.slice(0, 8)) { const [id, name, team, p, v, q, w, fl, hp, k, dd, lk, thr, ty] = x, type = TYPES[ty] || 'raptor'; if (typeof id !== 'string' || !num(p, 3) || !num(v, 3) || !num(q, 4) || !num(w, 3)) continue; ids.add(id); let e = this.jets.get(id); if (e?.mine) continue; if (!e) { e = this.addJet(id, String(name).slice(0, 16), String(team), false, !!(fl & 16), type); e.peer = m.i; e.fl.p.set(...p); if (!(fl & 16)) this.feed.unshift({ a: '', b: e.name, k: 'joined', t: this.t }); }
         if (e.team !== team || e.type !== type) { e.team = team; if (e.type !== type) { e.type = type; const o = e.fl; e.fl = Object.assign(newFlight(type), { p: o.p, v: o.v, q: o.q, w: o.w }); } this.paint(e); } e.name = String(name).slice(0, 16); const S = e.snaps, dt = S ? (m.t - S.t) / 1000 : 0; if (S && dt > .01 && dt < .5) { e.acc.set(...v).sub(S.v).divideScalar(dt); if (e.acc.length() > 130) e.acc.setLength(130); } else e.acc.set(0, 0, 0);
-        const was = e.alive; e.alive = !!(fl & 1); const old = a.copy(e.fl.p); e.snaps = { t: m.t, p: new THREE.Vector3(...p), v: new THREE.Vector3(...v), q: new THREE.Quaternion(...q).normalize(), w, rx: now - age * 1000 }; e.fl.v.set(...v); this.extra(e, now, b); e.err.subVectors(old, b); if (e.err.length() > 220 || !was) e.err.set(0, 0, 0); e.gun = !!(fl & 4); e.prot = fl & 8 ? 1 : 0; e.hp = hp; e.kills = k | 0; e.deaths = dd | 0; e.lk = lk; e.ctl.ab = !!(fl & 2); e.ctl.thr = +thr || 0; }
+        const was = e.alive; e.alive = !!(fl & 1); const old = a.copy(e.fl.p); e.snaps = { t: m.t, p: new THREE.Vector3(...p), v: new THREE.Vector3(...v), q: new THREE.Quaternion(...q).normalize(), w, rx: now - age * 1000 }; e.fl.v.set(...v); this.extra(e, now, b); e.err.subVectors(old, b); if (e.err.length() > 220 || !was) e.err.set(0, 0, 0); e.gun = !!(fl & 4); e.prot = fl & 8 ? 1 : 0; e.lkOn = !!(fl & 32); e.hp = hp; e.kills = k | 0; e.deaths = dd | 0; e.lk = lk; e.ctl.ab = !!(fl & 2); e.ctl.thr = +thr || 0; }
       for (const e of [...this.jets.values()]) if (e.peer === m.i && !ids.has(e.id)) this.drop(e.id);
       if (Array.isArray(m.m)) for (const [id, type, tgt, p, v, burn] of m.m) { if (!WEAPONS[type] || !num(p, 3) || !num(v, 3)) continue; let x = this.missiles.get(id); if (!x) x = this.addMissile({ id, type, own: String(id).split(':')[0], p: new THREE.Vector3(...p), v: new THREE.Vector3(...v), t: 0, mine: false }); x.v.set(...v); a.set(...p).addScaledVector(x.v, age); x.err.subVectors(a, x.p); x.tgt = tgt; x.burn = burn; x.rx = now; }
       if (Array.isArray(m.v)) for (const [s, ...x] of m.v) if (s > P.seq) { P.seq = s; if (!P.fresh) this.handle(x, false); } P.fresh = false;
