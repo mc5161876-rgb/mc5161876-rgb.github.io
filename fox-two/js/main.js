@@ -5,6 +5,7 @@ import { makeTerrain } from './terrain.js';
 import { Fx } from './fx.js';
 import { makeJet } from './jet.js';
 import { Game, WEAPONS } from './game.js';
+import { JETS, TYPES } from './jets.js';
 import { steer } from './flight.js';
 import { Hud } from './hud.js';
 import { audio } from './audio.js';
@@ -12,7 +13,7 @@ import { rtcNet, roomNet, localNet, makeCode } from './net.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), cl = (x, a, b) => x < a ? a : x > b ? b : x;
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('foxtwo.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('foxtwo.' + k, JSON.stringify(v)); } catch {} } };
-const opt = Object.assign({ name: '', ctl: 'assist', sens: 1, invert: false, quality: 'auto', vol: .7, cam: 0 }, store.get('opt', {})); const saveOpt = () => store.set('opt', opt);
+const opt = Object.assign({ name: '', ctl: 'assist', sens: 1, invert: false, quality: 'auto', vol: .7, cam: 0, jet: 'raptor' }, store.get('opt', {})); if (!TYPES.includes(opt.jet)) opt.jet = 'raptor'; const saveOpt = () => store.set('opt', opt);
 const inArtifact = !!window.claude?.use && !Q.has('rtc');
 
 let gfx, fx, game, hud, terrain, demo, state = 'load', last = performance.now(), T = 40, camQ = new THREE.Quaternion(), look = new THREE.Vector2(), stick = new THREE.Vector2(), shake = 0, zoom = 0, frames = [], slow = 0, good = 0, tried = 0, cockpit, dead = null, net = null, scaleT = 0;
@@ -22,11 +23,12 @@ const progress = (p, s) => { $('bar').style.width = Math.round(p * 100) + '%'; $
 async function boot() {
   try {
     await document.fonts?.load('16px B612').catch(() => {}); await buildWorld(progress); progress(.96, 'Building the sky'); await new Promise(r => setTimeout(r, 20));
-    gfx = new Gfx($('view')); setQuality(); terrain = makeTerrain(); gfx.scene.add(terrain); fx = new Fx(gfx.fx); game = new Game(gfx, fx, hooks); hud = new Hud($('hud'), gfx, game); demo = makeJet('#2f7fd0', gfx.fx); gfx.scene.add(demo); cockpit = makeCockpit(); gfx.scene.add(cockpit);
+    gfx = new Gfx($('view')); setQuality(); terrain = makeTerrain(); gfx.scene.add(terrain); fx = new Fx(gfx.fx); game = new Game(gfx, fx, hooks); hud = new Hud($('hud'), gfx, game); showDemo(); cockpit = makeCockpit(); gfx.scene.add(cockpit);
     window.fox = { game, gfx, hud, opt, cam: () => camQ, fly: startWith, keys, stepFrames: n => { for (let i = 0; i < n; i++) frame(1 / 30); } };
     state = 'menu'; document.body.dataset.state = 'menu'; refreshMenu(); if (Q.has('auto')) startWith(Q.get('name') || 'Test', Q.get('net') ? localNet(Q.get('net')) : null); if (!Q.has('manual')) requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('step').textContent = 'This game needs WebGL 2. Try the latest Chrome, Edge or Safari with hardware acceleration turned on.'; $('bar').style.width = '0'; }
 }
+function showDemo() { demo?.dispose(); demo = makeJet('#2f7fd0', gfx.fx, opt.jet); if (!demo.userData.type) demo.scale.setScalar(JETS[opt.jet].scale); gfx.scene.add(demo); }
 function setQuality() { if (opt.quality === 'auto') { gfx.setQuality('medium'); gfx.auto = true; tried = good = 0; } else { gfx.setQuality(opt.quality); gfx.auto = false; } gfx.scale = 1; }
 function makeCockpit() { // glare shield and canopy bow around the first-person view
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x15181a, roughness: .85, envMapIntensity: .6 }); const add = (geo, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -38,14 +40,16 @@ const hooks = {
   hurt(d, s, k) { shake = Math.min(1.4, shake + d / 35); gfx.finalU.uHit.value = Math.min(1, gfx.finalU.uHit.value + d / 50); audio.burst('hurt'); }, hitmark(big) { hud.mark = big ? .5 : .14; hud.big = big; },
   kill(e, k) { hud.msg = `${e.name} is down`; hud.msgT = 3; hud.mark = .6; hud.big = true; if (k !== 'gun') audio.say('Splash one'); }, died(s, k) { dead = { by: s && s !== game.me ? s : null, p: game.me.fl.p.clone(), v: game.me.fl.v.clone().multiplyScalar(.4), t: 0 }; hud.msg = k === 'edge' ? 'You left the battle' : s && s !== game.me ? `${s.name} got you` : 'You crashed'; hud.msgT = 5; shake = 1.5; },
 };
-function startWith(name, n) { net = n; opt.name = name; saveOpt(); demo.visible = false; demo.anim({ pitch: 0, roll: 0, yaw: 0, ab: 0, thr: 0 }, 1); if (game.me) return; game.join(name, n); state = 'play'; document.body.dataset.state = 'play'; hideMenu(); }
+function startWith(name, n) { net = n; opt.name = name; saveOpt(); demo.visible = false; demo.anim({ pitch: 0, roll: 0, yaw: 0, ab: 0, thr: 0 }, 1); if (game.me) return; game.join(name, n, opt.jet); state = 'play'; document.body.dataset.state = 'play'; hideMenu(); }
 
 // ---------- input
 const lock = () => { try { const p = $('hud').requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => { try { $('hud').requestPointerLock()?.catch?.(() => {}); } catch {} }); } catch { try { $('hud').requestPointerLock(); } catch {} } };
 const locked = () => document.pointerLockElement === $('hud');
 addEventListener('keydown', e => { if (e.target.matches?.('input,select')) return; if (state !== 'play') return; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code); const m = game.me; if (menuOpen) { if (e.code === 'Escape' && !locked()) resume(); return; }
-  switch (e.code) { case 'Digit1': m.wpn = 'IR'; m.lock.p = 0; audio.burst('click'); break; case 'Digit2': m.wpn = 'RDR'; m.lock.p = 0; audio.burst('click'); break; case 'KeyF': m.wpn = m.wpn === 'IR' ? 'RDR' : 'IR'; m.lock.p = 0; audio.burst('click'); break; case 'Digit3': case 'KeyX': flares(); break; case 'KeyT': case 'KeyR': game.cycle(m); audio.burst('click'); break; case 'KeyC': opt.cam = 1 - opt.cam; saveOpt(); gfx.tempM.uniforms.uReset.value = 1; break; case 'Space': fire(); break; case 'Escape': case 'KeyP': openMenu(); break; case 'Tab': $('board').hidden = false; board(); break; } });
+  if (!m.alive && /^Digit[1-9]$/.test(e.code)) { const k = TYPES[e.code[5] - 1]; if (k) { pickJet(k); audio.burst('click'); } return; }
+  switch (e.code) { case 'Digit1': arm('IR'); break; case 'Digit2': arm('RDR'); break; case 'KeyF': swap(); break; case 'Digit3': case 'KeyX': flares(); break; case 'KeyT': case 'KeyR': game.cycle(m); audio.burst('click'); break; case 'KeyC': opt.cam = 1 - opt.cam; saveOpt(); gfx.tempM.uniforms.uReset.value = 1; break; case 'Space': fire(); break; case 'Escape': case 'KeyP': openMenu(); break; case 'Tab': $('board').hidden = false; board(); break; } });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Tab') $('board').hidden = true; if (e.code === 'KeyV') look.set(0, 0); }); addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = false; });
+const arm = k => { if (!game.arm(game.me, k)) { hud.msg = `The ${game.me.fl.J.tag} carries no ${WEAPONS[k].kind.toLowerCase()} missiles`; hud.msgT = 2; } audio.burst('click'); }, swap = () => arm(game.me.wpn === 'IR' ? 'RDR' : 'IR');
 const fire = () => { const m = game.me; if (!m?.alive) return; if (!game.launch(m)) audio.burst('click'); }, flares = () => { if (!game.popFlares(game.me)) audio.burst('click'); };
 $('hud').addEventListener('mousedown', e => { if (state !== 'play' || menuOpen) return; if (!locked()) { lock(); audio.start(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) fire(); if (e.button === 1) { e.preventDefault(); game.cycle(game.me); } });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; }); $('hud').addEventListener('contextmenu', e => e.preventDefault());
@@ -53,7 +57,7 @@ addEventListener('mousemove', e => { if (state !== 'play' || !locked()) return; 
   if (keys.has('KeyV') || !game.me.alive) { look.x -= x; look.y = cl(look.y - y, -1.4, 1.4); } else if (opt.ctl === 'assist') { q.setFromEuler(eul.set(-y, -x, 0)); camQ.multiply(q).normalize(); } else { stick.x = stick.x + x * 1.5; stick.y -= y * 1.5; const l = stick.length(); if (l > 1) stick.divideScalar(l); } });
 addEventListener('wheel', e => { if (state === 'play' && game.me) game.me.ctl.thr = cl(game.me.ctl.thr - Math.sign(e.deltaY) * .06, 0, 1); }, { passive: true });
 document.addEventListener('pointerlockchange', () => { if (!locked() && state === 'play' && !menuOpen && !Q.has('auto')) openMenu(); });
-let pad = {}; function gamepad(C) { const p = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.mapping === 'standard'); if (!p) return false; const dz = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, B = i => p.buttons[i]?.pressed, E = (i, f) => { if (B(i) && !pad[i]) f(); pad[i] = B(i); }; const x = dz(p.axes[0]), y = dz(p.axes[1]); if (x || y || B(7) || B(6)) pad.on = true; if (!pad.on) return false; C.roll = x * Math.abs(x) ** .5; C.pitch = y * (opt.invert ? -1 : 1); C.yaw = (B(5) ? 1 : 0) - (B(4) ? 1 : 0); game.me.ctl.thr = cl(game.me.ctl.thr - dz(p.axes[3]) * .02, 0, 1); C.ab = B(10) || B(12); game.me.gun = B(7) || mouse.l; E(6, fire); E(1, flares); E(3, () => game.cycle(game.me)); E(2, () => { game.me.wpn = game.me.wpn === 'IR' ? 'RDR' : 'IR'; game.me.lock.p = 0; }); E(11, () => { opt.cam = 1 - opt.cam; }); return true; }
+let pad = {}; function gamepad(C) { const p = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.mapping === 'standard'); if (!p) return false; const dz = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, B = i => p.buttons[i]?.pressed, E = (i, f) => { if (B(i) && !pad[i]) f(); pad[i] = B(i); }; const x = dz(p.axes[0]), y = dz(p.axes[1]); if (x || y || B(7) || B(6)) pad.on = true; if (!pad.on) return false; C.roll = x * Math.abs(x) ** .5; C.pitch = y * (opt.invert ? -1 : 1); C.yaw = (B(5) ? 1 : 0) - (B(4) ? 1 : 0); game.me.ctl.thr = cl(game.me.ctl.thr - dz(p.axes[3]) * .02, 0, 1); C.ab = B(10) || B(12); game.me.gun = B(7) || mouse.l; E(6, fire); E(1, flares); E(3, () => game.cycle(game.me)); E(2, swap); E(11, () => { opt.cam = 1 - opt.cam; }); return true; }
 function control(dt) {
   const m = game.me, C = m.ctl, k = x => keys.has(x) ? 1 : 0; if (!m.alive) return; if (menuOpen && !Q.has('auto')) { m.gun = false; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
   C.thr = cl(C.thr + (k('KeyW') - k('KeyS')) * dt * .9, 0, 1); C.ab = !!(k('ShiftLeft') || k('ShiftRight')); if (C.ab) C.thr = 1; m.gun = mouse.l || !!k('KeyG'); const kr = k('KeyD') - k('KeyA') + k('ArrowRight') - k('ArrowLeft'), kp = k('ArrowDown') - k('ArrowUp'), ky = k('KeyE') - k('KeyQ');
@@ -97,16 +101,24 @@ function loop(t) { requestAnimationFrame(loop); const n = performance.now(), dt 
 setInterval(() => { if (document.hidden && state === 'play') { const n = performance.now(); let dt = Math.min(1.2, (n - last) / 1000); last = n; keys.clear(); mouse.l = false; while (dt > 0) { const s = Math.min(.1, dt); control(s); game.update(s); dt -= s; } } }, 100);
 
 // ---------- menus
+function pickJet(k) { opt.jet = k; saveOpt(); if (game.me) game.me.pick = k; else showDemo(); drawJets(); }
+function drawJets() { // the chosen jet's strengths, under the row of jets
+  const J = JETS[opt.jet], el = (t, c, s) => { const x = document.createElement(t); if (c) x.className = c; if (s !== undefined) x.textContent = s; return x; };
+  if (!$('jets').children.length) for (const k of TYPES) { const l = el('label', 'jet'), r = el('input'); r.type = 'radio'; r.name = 'jet'; r.value = k; r.onchange = () => pickJet(k); l.append(r, el('b', '', JETS[k].tag), el('span', '', JETS[k].role)); $('jets').append(l); }
+  for (const r of $('jets').querySelectorAll('input')) r.checked = r.value === opt.jet; $('jetnote').textContent = J.note;
+  $('jetstats').replaceChildren(...['Speed', 'Turning', 'Toughness', 'Gun'].flatMap((n, i) => { const m = el('dd'), b = el('i'); b.style.width = J.bars[i] * 10 + '%'; m.append(b); m.setAttribute('aria-label', `${J.bars[i]} out of 10`); return [el('dt', '', n), m]; }));
+  const kt = v => Math.round(v * 1.944 / 10) * 10; $('jetload').textContent = `Carries ${J.load.IR} heat seekers, ${J.load.RDR || 'no'} radar missile${J.load.RDR === 1 ? '' : 's'} and ${J.flares} flares. Turns hardest at ${kt(J.corner[0])} to ${kt(J.corner[1])} knots.`; $('jetswap').hidden = !game.me || game.me.type === opt.jet && game.me.alive;
+}
 let menuOpen = true, code = '';
 function hideMenu() { menuOpen = false; $('menu').hidden = true; document.activeElement?.blur(); }
 function openMenu() { menuOpen = true; keys.clear(); mouse.l = false; $('menu').hidden = false; if (locked()) document.exitPointerLock(); refreshMenu(); }
 function resume() { hideMenu(); audio.start(); lock(); }
-function board() { const t = $('rows'); t.replaceChildren(...[...game.jets.values()].sort((x, y) => y.kills - x.kills || x.deaths - y.deaths).map(e => { const r = document.createElement('tr'); if (e === game.me) r.className = 'me'; for (const v of [e.name + (e.bot ? ' (AI)' : ''), game.cfg.mode === 'ffa' ? '' : e.team === 'A' ? 'Blue' : 'Red', e.kills, e.deaths]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); }
+function board() { const t = $('rows'); t.replaceChildren(...[...game.jets.values()].sort((x, y) => y.kills - x.kills || x.deaths - y.deaths).map(e => { const r = document.createElement('tr'); if (e === game.me) r.className = 'me'; for (const v of [e.name + (e.bot ? ' (AI)' : ''), e.fl.J.tag, game.cfg.mode === 'ffa' ? '' : e.team === 'A' ? 'Blue' : 'Red', e.kills, e.deaths]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); }
 function status() { const n = 1 + game.peers.size; $('net').textContent = !net ? '' : net.status === 'online' ? (n > 1 ? `${n} pilots online` : net.kind === 'rtc' ? `Room ${net.code}: waiting for friends` : 'Waiting for friends') : net.note || 'Connecting'; }
 const link = () => { const u = new URL(location.href); u.hash = net?.code || code; return u.href; };
 function refreshMenu() {
   const play = state === 'play'; $('lobby').hidden = play; $('ingame').hidden = !play; $('match').hidden = play && !game.isLeader; $('matchnote').hidden = !(play && !game.isLeader); $('rtc').hidden = inArtifact; $('roomplay').hidden = !inArtifact; $('invite').hidden = !(play && net?.kind === 'rtc'); if (play && net?.code) $('code2').textContent = net.code;
-  $('name').value = opt.name; for (const k of ['ctl', 'quality']) $(k).value = opt[k]; $('sens').value = opt.sens; $('vol').value = opt.vol; $('invert').checked = opt.invert; for (const k of ['mode', 'bots', 'skill', 'limit']) $(k).value = game.cfg[k]; const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(h)) { $('code').value = h; $('join').textContent = 'Join ' + h; }
+  drawJets(); $('name').value = opt.name; for (const k of ['ctl', 'quality']) $(k).value = opt[k]; $('sens').value = opt.sens; $('vol').value = opt.vol; $('invert').checked = opt.invert; for (const k of ['mode', 'bots', 'skill', 'limit']) $(k).value = game.cfg[k]; const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(h)) { $('code').value = h; $('join').textContent = 'Join ' + h; }
 }
 const nm = () => ($('name').value.trim() || 'Pilot ' + (Math.random() * 90 + 10 | 0)).slice(0, 16), go = n => { audio.start(); startWith(nm(), n); lock(); };
 $('solo').onclick = $('solo2').onclick = () => go(null); $('create').onclick = () => { code = makeCode(); try { history.replaceState(null, '', '#' + code); } catch {} go(rtcNet(code)); setTimeout(() => { hud.msg = `Room ${code}. Press Esc to copy the invite link`; hud.msgT = 7; }, 400); };
