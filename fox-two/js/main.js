@@ -26,7 +26,7 @@ async function boot() {
   try {
     await document.fonts?.load('16px B612').catch(() => {}); const files = Promise.all([loadLand(), loadJets(TYPES), loadFx()]); await buildWorld(progress); progress(.88, 'Loading the aircraft'); await files; progress(.96, 'Building the sky'); await new Promise(r => setTimeout(r, 20));
     gfx = new Gfx($('view')); setQuality(); terrain = makeTerrain(gfx); setQuality(); gfx.scene.add(terrain); fx = new Fx(gfx.fx); game = new Game(gfx, fx, hooks); hud = new Hud($('hud'), gfx, game); showDemo(); cockpit = makeCockpit(); gfx.scene.add(cockpit);
-    window.fox = { game, gfx, hud, opt, cam: () => camQ, fly: startWith, keys, stepFrames: n => { for (let i = 0; i < n; i++) frame(1 / 30); } };
+    window.fox = { game, gfx, hud, opt, cam: () => camQ, fly: startWith, keys, stepFrames: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) frame(dt); } };
     state = 'menu'; document.body.dataset.state = 'menu'; refreshMenu(); if (Q.has('auto')) startWith(Q.get('name') || 'Test', Q.get('net') ? localNet(Q.get('net')) : null); if (!Q.has('manual')) requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('step').textContent = 'This game needs WebGL 2. Try the latest Chrome, Edge or Safari with hardware acceleration turned on.'; $('bar').style.width = '0'; }
 }
