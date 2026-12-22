@@ -1,6 +1,7 @@
 // Three ways to connect, one message format. Every client simulates its own jet and broadcasts absolute state;
 // events are repeated for a moment with sequence numbers, so lost packets never lose a hit.
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5); // earliest arrival sorts first and leads the match
+export const VERSION = 2; // raise when the map or the packet format changes: older copies then get their own rooms
 export const makeCode = () => [...Array(5)].map(() => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
 const base = () => ({ id: rid(), kind: '', status: 'connecting', note: '', on: () => {}, send() {}, close() {} });
 
@@ -19,7 +20,7 @@ export async function roomNet() { // everyone who has the shared page open
 export function rtcNet(code) { // direct browser-to-browser links; whoever holds the room code relays, and anyone can take over
   const n = base(); n.kind = 'rtc'; n.code = code; let peer, conns = new Map(), up = null, dead = false, tries = 0;
   const q = new URLSearchParams(location.search), opt = q.get('peer') ? { host: q.get('peer'), port: +(q.get('pp') || 9000), path: '/', secure: false } : { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } };
-  const HOST = 'foxtwo-jets-' + code.toLowerCase(), CO = { reliable: false, serialization: 'json' };
+  const HOST = 'foxtwo-jets-' + VERSION + '-' + code.toLowerCase(), CO = { reliable: false, serialization: 'json' };
   const again = () => { if (dead) return; n.status = 'connecting'; up = null; conns.clear(); try { peer?.destroy(); } catch {} setTimeout(join, Math.min(6000, 300 + Math.random() * 900 + tries++ * 500)); };
   const load = () => window.Peer ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = r; s.onerror = j; document.head.append(s); });
   function join() {

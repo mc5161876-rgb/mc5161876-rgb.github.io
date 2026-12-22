@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fox Two</title>
-<meta name="claude:search" content="Fox Two is a multiplayer fighter jet dogfighting game in 3D. Players fly stealth fighters over a mountainous island, lock on with heat-seeking and radar missiles, fire a rotary cannon and drop flares, against friends or AI pilots. Realistic sky, volumetric clouds and flight physics; similar to the jet combat in Battlefield or Ace Combat.">
+<meta name="claude:search" content="Fox Two is a multiplayer fighter jet dogfighting game in 3D. Players pick an F-22, F-16, F-14, A-10 or Su-57, each with its own speed, turning, toughness and weapons, and fly between snowy mountains and fjords, lock on with heat-seeking and radar missiles, fire a rotary cannon and drop flares, against friends or AI pilots. Realistic sky, volumetric clouds and flight physics; similar to the jet combat in Battlefield or Ace Combat.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,20 +44,29 @@ summary{cursor:pointer;min-height:32px;font-weight:700}
 details>div{padding-top:12px}
 dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
 dt{font-weight:700;white-space:nowrap}dd{margin:0;color:var(--dim)}
+fieldset{border:0;margin:0;padding:0}legend{padding:0 0 8px;font-weight:700}
+#jets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jet{position:relative;gap:0;padding:9px 14px;border:1px solid var(--line);border-radius:3px;background:#04141e99;cursor:pointer;line-height:1.35}
+.jet b{font:700 26px/1.1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink)}
+.jet input{position:absolute;opacity:0;inset:0;min-height:0}
+.jet:hover{background:#ffffff1c}.jet:has(:checked){border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot);background:#ff6a3d24}.jet:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
+#jetstats dd{align-self:center;height:7px;background:#ffffff26}#jetstats i{display:block;height:100%;background:var(--ink)}
+#jetload{font-size:14px}
 #code{text-transform:uppercase}
 #code2{color:var(--ink)}
 #board{position:fixed;inset:0;margin:auto;width:min(560px,92vw);height:max-content;background:#061a26e0;padding:20px 26px;z-index:3;pointer-events:none}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:13px;color:var(--dim);font-weight:400;text-align:left}td{padding:7px 0;border-top:1px solid var(--line)}
-th:nth-child(n+3),td:nth-child(n+3){text-align:right;width:80px}.me{font-weight:700}
+th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:80px}.me{font-weight:700}
 #net{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:13px;color:#e4efec;text-shadow:0 1px 3px #000;pointer-events:none;z-index:2}
+a{color:#9fd4ff}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="hud"></canvas>
 <div id="load"><h1>Fox Two</h1><div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p></div>
 <div id="net" role="status"></div>
-<div id="board" hidden><table><thead><tr><th>Pilot</th><th></th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="board" hidden><table><thead><tr><th>Pilot</th><th>Jet</th><th></th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
 <main id="menu"><div class="panel">
   <h1>Fox Two</h1>
   <label>Callsign<input id="name" maxlength="16" autocomplete="off" placeholder="Pick a name"></label>
@@ -79,6 +88,9 @@ th:nth-child(n+3),td:nth-child(n+3){text-align:right;width:80px}.me{font-weight:
     <button id="leave">Leave battle</button>
   </section>
   <p id="matchnote" hidden>The pilot who started the battle sets the match rules.</p>
+  <section class="stack"><fieldset><legend>Your jet</legend><div id="jets"></div></fieldset>
+    <p id="jetnote"></p><dl id="jetstats"></dl><p id="jetload"></p><p id="jetswap" hidden>You switch the next time you respawn.</p>
+  </section>
   <details id="match" open><summary>Match</summary><div class="two">
     <label>Mode<select id="mode"><option value="ffa">Free for all</option><option value="teams">Two teams</option><option value="coop">Everyone vs AI</option></select></label>
     <label>AI pilots<select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
@@ -86,7 +98,7 @@ th:nth-child(n+3),td:nth-child(n+3){text-align:right;width:80px}.me{font-weight:
     <label>Kills to win<select id="limit"><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
   </div></details>
   <details open><summary>How to fly</summary><div><dl>
-    <dt>Mouse</dt><dd>Steer</dd><dt>W / S, wheel</dt><dd>Throttle. Turn hardest at 400 to 530 knots</dd><dt>Shift</dt><dd>Afterburner</dd><dt>Left click</dt><dd>Minigun. Put the crosshair on the lead circle</dd><dt>Right click, Space</dt><dd>Fire missile once locked</dd><dt>1, 2 or F</dt><dd>Heat seeker or radar missile</dd><dt>X or 3</dt><dd>Flares</dd><dt>T</dt><dd>Next target</dd><dt>A / D, Q / E</dt><dd>Roll, rudder</dd><dt>C</dt><dd>Cockpit or chase view</dd><dt>Z, V, B</dt><dd>Zoom, look around, look behind</dd><dt>Tab, Esc</dt><dd>Scores, menu</dd>
+    <dt>Mouse</dt><dd>Steer</dd><dt>W / S, wheel</dt><dd>Throttle. Slow down to the marked speed band to turn hardest</dd><dt>Shift</dt><dd>Afterburner</dd><dt>Left click</dt><dd>Minigun. Put the crosshair on the lead circle</dd><dt>Right click, Space</dt><dd>Fire missile once locked</dd><dt>1, 2 or F</dt><dd>Heat seeker or radar missile</dd><dt>X or 3</dt><dd>Flares</dd><dt>T</dt><dd>Next target</dd><dt>A / D, Q / E</dt><dd>Roll, rudder</dd><dt>C</dt><dd>Cockpit or chase view</dd><dt>Z, V, B</dt><dd>Zoom, look around, look behind</dd><dt>Tab, Esc</dt><dd>Scores, menu</dd>
   </dl><p style="margin-top:12px;font-size:14px">Fly below 200 feet and nobody can lock you. Pass low over the carrier (white cross on the radar) to repair and rearm. A gamepad works too.</p></div></details>
   <details><summary>Settings</summary><div class="stack">
     <label>Steering<select id="ctl"><option value="assist">Point to fly (easier)</option><option value="direct">Direct stick (Battlefield style)</option></select></label>
@@ -94,6 +106,10 @@ th:nth-child(n+3),td:nth-child(n+3){text-align:right;width:80px}.me{font-weight:
     <label class="check"><input id="invert" type="checkbox">Invert up and down</label>
     <label>Graphics<select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
     <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
+  </div></details>
+  <details><summary>Credits</summary><div class="stack">
+    <p>Aircraft: modified FlightGear community models of the <a href="https://github.com/racerretrocoder/flightgear-f-22a-raptor">F-22</a>, <a href="https://github.com/NikolaiVChr/f16">F-16</a>, <a href="https://github.com/Zaretto/f-14b">F-14</a> and <a href="https://github.com/l0k1/a-10">A-10</a> (<a href="assets/licenses/GPL-2.0.txt">GPL 2</a>) and the <a href="https://github.com/ShFsn/su-57">Su-57</a> (<a href="assets/licenses/GPL-3.0.txt">GPL 3</a>).</p>
+    <p>Norway terrain data © Kartverket, CC BY 4.0. Contains modified Copernicus Sentinel data 2023. Built with three.js and PeerJS.</p>
   </div></details>
 </div></main>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
