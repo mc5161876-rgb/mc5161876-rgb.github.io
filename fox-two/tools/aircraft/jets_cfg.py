@@ -1,0 +1,20 @@
+from nozzle import nozzle
+A10=r'Tyre|Main(Top|Bottom|Jack)|Damper|NFD|Light|Formation|FTank|Glass-int|ladder|Jack|CPT|Fuselage-int|Lock|WheelDoorRear$^|NoseWell|Whell|NoseStrut|NoseDoorJ|HousingDoorJ|isolant|lock|HousingSide-details|LeftMain|RightMain'
+CFG={
+'falcon':dict(file='nikolaivchr/f16/Models/f16.ac',off=(0,.05,1.2),skip=r'Tire|Strut|Light|Flame|HighSpeed|Logo|Band|logo|Rect|RNLAF|Strobe|Chute|ArresterHook|CanopyBackInside|CanopyForwardInside|Station|FanSpinning|Link16|FlashLight|FrontGearDoor|NozzleRing',
+  mat={r'Canopy.*Outside':'glass',r'^Fan$':'dark',r'^FanR':'dark',r'CanopyFrameInner':'frame'},cap=['^Box$'],
+  parts={'flapL':r'^Left(Upper|Lower)(Flap|Aileron)','flapR':r'^Right(Upper|Lower)(Flap|Aileron)','stabL':r'^Left.*HorizonTail|^LeftLowerHorizon','stabR':r'^Right.*HorizonTail','rud':r'^Rudder'},hinge={'flapL':'x','flapR':'x','rud':'y','stabL':((-1.1,.0,5.6),(1,0,0)),'stabR':((1.1,0,5.6),(1,0,0))},
+  noz=[((0,.05,5.52),.545,.44,1.02,12)],pilot=[(0,.93,-3.62)]),
+'raptor':dict(file='racerretrocoder/flightgear-f-22a-raptor/Models/F-22.ac',off=(0,.75,0),skip=r'axis|AXIS|cover|wheel|main-gear|Main_Gear_[CP]|Nose_Gear_[CH]|Chock|chock|ladder|navlight|OilTank|Line0|AIM-9|9xd[rl]\d|bay[rl]|^[lr]bay|Rocket_Bay|FUS-|Base|Cone|Flame|bleed|rect|^[lr]fd|apuflap|main-door|Main_Gear_D|MGear_Door|osegear-door|Nose_Gear_Door|canopy in|phat|baydoor|refeul|Fuselage_2s|fueldoor',
+  mat={r'^canopy out':'glass',r'canopyframe':'frame',r'cabin|fillin':'frame',r'Nozzle_Inner':'burnt',r'Back_Turbina':'glow',r'vector':'metal',r'fronttur':'dark'},cap=['Nose_Gear_Bay','Left_Main_Gear_Bay','Right_Main_Gear_Bay'],
+  parts={'flapL':r'^left-(flap|aileron)','flapR':r'^right-(flap|aileron)','stabL':r'^left-elev','stabR':r'^right-elev','rudL':'^left-rudder','rudR':'^right-rudder','vecU':r'-up-vector','vecD':r'-down-vector'},hinge={'flapL':'x','flapR':'x','stabL':((-1.9,-.1,7.5),(1,0,0)),'stabR':((1.9,-.1,7.5),(1,0,0)),'rudL':'y','rudR':'y','vecU':'x','vecD':'x'},
+  exits=[(-.66,-.13,7.35,.44,.22),(.66,-.13,7.35,.44,.22)],pilot=[(0,.62,-4.9)]),
+'tomcat':dict(file='zaretto/f-14b/Models/f-14b.ac',off=(0,.95,0),skip=r'[Ww]heel|Gear|^Ns|mk-|aim-|exttank|pylons|lock-shoot|Compass|Tube|Shock|Downlock|Sleeve|Brace|CatBar|LandingLight|Ladder|^Hook$|RefuelProbe$|Strut|Open$|pilot|convexhull|SpdBrkJack|Inside|Plug|vapor|Vapor|Vortex|ShockWave|LANTIRN|Nozzle|Reheat',
+  mat={r'^(Canopy_0|Windshield_0)$':'glass',r'^Fan[LR]$|Guide-Vane':'dark'},parts={'wingL':r'^(WingL|Slat\dL|Flap\d(Brow)?L|FlapSeal\dL|Spoiler\dL)','wingR':r'^(WingR|Slat\dR|Flap\d(Brow)?R|FlapSeal\dR|Spoiler\dR)','stabL':'^StabilatorL','stabR':'^StabilatorR','rudL':'^RudderL','rudR':'^RudderR'},hinge={'stabL':((-2.1,-.3,6.9),(1,0,0)),'stabR':((2.1,-.3,6.9),(1,0,0)),'rudL':'y','rudR':'y','wingL':((-2.72,0,1.6),(0,1,0)),'wingR':((2.72,0,1.6),(0,1,0))},
+  noz=[((-1.475,-.30,7.72),.60,.485,.98,12),((1.475,-.30,7.72),.60,.485,.98,12)],pilot=[(0,.95,-4.35),(0,1.02,-2.85)]),
+'warthog':dict(file='l0k1/a-10/Models/A10-004-015l3.ac',off=(0,-.45,-8.6),skip=A10,
+  mat={r'Glass$':'glass',r'TurbineInside|Exdisk':'burnt',r'TurbineCap':'glow',r'Lining|FanNoze|EFan$':'dark',r'BCanopyFrameInner':'frame'},parts={'flapL':r'^L[UL]?Aileron','flapR':r'^R[UL]?Aileron','stabL':'^LElev','stabR':'^RElev','rudL':'^LRudder','rudR':'^RRudder'},hinge={'flapL':'x','flapR':'x','stabL':'x','stabR':'x','rudL':'y','rudR':'y'},
+  exits=[(-1.45,.7,4.3,.36,.36),(1.45,.7,4.3,.36,.36)],pilot=[(0,.98,-5.45)]),
+'felon':dict(file='shfsn/su-57/Models/T-50.ac',off=(0,.2,-10.6),skip=r'gear-box|weapon-box|^fuel|pylons|ribs',mat={r'glass':'glass'},parts={'flapL':r'^left-(flap|aileron)','flapR':r'^right-(flap|aileron)','stabL':'^left-horiz','stabR':'^right-horiz','rudL':'^left-vert','rudR':'^right-vert'},hinge={'flapL':'x','flapR':'x','stabL':((-2,.2,7.4),(1,0,0)),'stabR':((2,.2,7.4),(1,0,0)),'rudL':((-2.6,.6,6.2),(-.4,.9,0)),'rudR':((2.6,.6,6.2),(.4,.9,0))},
+  noz=[((-1.43,.144,7.72),.555,.455,1.0,16,.07,.9),((1.43,.144,7.72),.555,.455,1.0,16,.07,.9)],pilot=[(0,.62,-5.9)]),
+}

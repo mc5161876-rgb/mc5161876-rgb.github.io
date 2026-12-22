@@ -178,7 +178,7 @@ const FINAL_FRAG = SAFE + /* glsl */` varying vec2 vUv; uniform sampler2D t,tBlo
 vec3 aces(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081; return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.); }
 void main(){
   vec2 p=vUv*2.-1., u=vUv; float r=dot(p,p); vec3 c; float asp=uRes.x/uRes.y;
-  for(int i=0;i<2;i++){ vec4 h=uHeat[i]; if(h.w>.001){ vec2 q=(vUv-h.xy)*vec2(asp,1.)/h.z; float k=exp(-dot(q,q)*1.6)*h.w; u+=k*h.z*.055*vec2(sin(q.y*19.-uTime*47.)+sin(q.x*31.+uTime*39.),cos(q.x*23.-uTime*43.)+sin(q.y*29.+uTime*51.)); } } // hot air behind the nozzles
+  for(int i=0;i<2;i++){ vec4 h=uHeat[i]; if(h.w>.001){ vec2 q=(vUv-h.xy)*vec2(asp,1.)/h.z; float k=exp(-dot(q,q)*1.6)*h.w; u+=k*h.z*.020*vec2(sin(q.y*19.-uTime*47.)+sin(q.x*31.+uTime*39.),cos(q.x*23.-uTime*43.)+sin(q.y*29.+uTime*51.)); } } // hot air behind the nozzles
   float ca=(.0005+uHit*.006)*r; c=safe(vec3(texture2D(t,u+p*ca).r,texture2D(t,u).g,texture2D(t,u-p*ca).b));
   vec2 e=1./uRes; vec3 n=(texture2D(t,u+vec2(e.x,0.)).rgb+texture2D(t,u-vec2(e.x,0.)).rgb+texture2D(t,u+vec2(0.,e.y)).rgb+texture2D(t,u-vec2(0.,e.y)).rgb)*.25; n=safe(n); vec3 sh=c/(1.+c),sn=n/(1.+n); sh=clamp(sh+(sh-sn)*.32,0.,.995); c=sh/(1.-sh);
   if(uSpeed>.01){ vec3 b=vec3(0); for(int i=1;i<6;i++) b+=texture2D(t,vUv-p*float(i)*.004*uSpeed*r).rgb; c=mix(c,b/5.,smoothstep(.25,1.4,r)*.8); }
