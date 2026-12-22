@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (x, a, b) => x < a ? a :
 const SHADE = COMMON.replace(/#define PI.*\n/, '').replace(/precision .*\n/, '');
 // paint: scheme 0 blotch, 1 two-tone, 2 livery greys, 3 ghost grey, 4 digital. Colours are linear-looking sRGB greys, darkest first.
 const LOOK = {
-  raptor: { scheme: 0, col: ['#495157', '#5f696f', '#717b81'], metal: .55, rough: .40, glass: '#4a3a1c', gold: .5 },
+  raptor: { scheme: 0, col: ['#495157', '#5f696f', '#717b81'], metal: .36, rough: .47, glass: '#4a3a1c', gold: .5 },
   falcon: { scheme: 1, col: ['#3f474d', '#59636a', '#7a858c'], metal: .42, rough: .42, glass: '#2a2a26', gold: .25 },
   tomcat: { scheme: 2, col: ['#15181b', '#59626a', '#8b949a'], metal: .22, rough: .50, glass: '#20262a', gold: .05 },
   warthog: { scheme: 3, col: ['#4c565c', '#69747a', '#8d989d'], metal: .15, rough: .58, glass: '#20282a', gold: .0 },
