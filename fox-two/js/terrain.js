@@ -64,7 +64,7 @@ export function makeTerrain(gfx) {
         vec3 Hh=normalize(V+uSun); float ro=mix(.10,.26,1.-exp(-dist/9000.))*mix(.7,1.15,calm); float sp=D(ro,max(dot(N,Hh),0.))*.25;
         col=body*(1.-F)+rf*F+uSunCol*sh*sp*(.02+.98*pow(1.-max(dot(V,Hh),0.),5.))*.8;
         float foam=(1.-smoothstep(.0,2.6,depth))*smoothstep(.42,.70,texture2D(tDetail,X/61.).r*.6+texture2D(tDetail,X/13.+uTime*.01).a*.45+.08*sin(depth*3.-uTime*.9)); foam+=smoothstep(.66,.80,texture2D(tDetail,X/71.).r*.45+texture2D(tDetail,X/29.+uTime*.012).a*.35+calm*.2)*.35*near;
-        col=mix(col,vec3(.72)*(amb*.32+uSunCol*sh*.22),clamp(foam,0.,1.)*.55);
+        col=mix(col,vec3(.72)*(amb*.32+uSunCol*sh*.22),clamp(foam,0.,1.)*.55*exp(-dist/2600.));
       } else {
         vec4 d1=texture2D(tDetail,X/2300.),d2=texture2D(tDetail,X/370.+.37),d3=texture2D(tDetail,X/63.),d4=texture2D(tDetail,X/11.);
         float f1=exp(-dist/14000.), fa=exp(-dist/4200.), fb=exp(-dist/750.), sl=1.-n.y;
@@ -72,12 +72,12 @@ export function makeTerrain(gfx) {
         vec4 r1=texture2D(tR,qa/520.),r2=texture2D(tR,qa/97.+.3),r3=texture2D(tR,qa/19.+.6);
         vec3 a=texture2D(tA,uv).rgb; float la=dot(a,vec3(.3,.59,.11)); float veg=smoothstep(.0,.030,a.g-max(a.r,a.b)*.96)*(1.-smoothstep(.16,.30,la))*(1.-smoothstep(420.,900.,h));
         float edge=(d3.r-.5)*.22+(r2.r-.5)*.50+(r3.r-.5)*.40*fa+(d4.r-.5)*.30*fb+(d2.r-.5)*.24; float snow=smoothstep(.43,.57,la+edge*(1.-smoothstep(.62,.85,la))*1.1); snow*=1.-smoothstep(.30,.50,sl+(r1.r-.5)*.35+(d2.a-.5)*.25)*.92;
-        float rock=smoothstep(.10,.30,sl+(d2.r-.5)*.22+(r2.r-.5)*.12)*(1.-snow); veg*=1.-smoothstep(.22,.42,sl);
+        float rock=max(smoothstep(.10,.30,sl+(d2.r-.5)*.22+(r2.r-.5)*.12),(1.-veg)*smoothstep(260.,620.,h+(d2.a-.5)*500.)*.85)*(1.-snow); veg*=1.-smoothstep(.22,.42,sl);
         vec3 gc=a; float over=smoothstep(.36,.55,la); gc=mix(gc,vec3(.155,.145,.135)*mix(.7,1.3,d2.a),over*(1.-snow));             // bare ground seen between the satellite's snow patches
         float st=texture2D(tDetail,vec2(vP.y/150.+d1.r*.4,(X.x+X.y)/7000.)).r; vec3 rc=mix(vec3(.034,.035,.039),vec3(.150,.140,.128),clamp(st*.55+r1.r*.8-.30+(r2.r-.5)*.6,0.,1.)); gc=mix(gc,mix(rc,gc*.62,.40),rock);
         gc*=mix(1.,mix(.58,1.42,d2.a*.5+d3.r*.5),.65)*mix(1.,.55+.9*r2.a,rock*.8*f1)*mix(1.,.5+r3.a,rock*fa); gc*=mix(1.,mix(.35,1.5,d3.a*.55+d4.r*.45*fb+.225*(1.-fb)),veg*.85);
-        vec3 al=mix(gc,vec3(.80,.835,.885)*mix(.90,1.04,d2.r)*mix(.93,1.03,d3.a),snow);
-        vec2 dr=((r1.gb-.5)*.8+(r2.gb-.5)*1.25*f1+(r3.gb-.5)*1.3*fa)*rock, dg=((d2.gb-.5)*.75*f1+(d3.gb-.5)*1.05*fa+(d4.gb-.5)*.9*fb)*(1.-rock)*mix(.55,.20,snow)+(d3.gb-.5)*veg*1.6*fa+(d2.gb-.5)*veg*.8; dg+=(d1.gb-.5)*.35;
+        vec2 wx=vec2(X.x*.81+X.y*.59,X.y*.81-X.x*.59); vec4 ws=texture2D(tDetail,wx/vec2(58.,210.)),wf=texture2D(tDetail,wx/vec2(13.,41.)); vec3 al=mix(gc,vec3(.66,.70,.76)*mix(.86,1.06,d2.r)*mix(.90,1.05,ws.a),snow); // snow carved by the wind
+        vec2 dr=((r1.gb-.5)*.8+(r2.gb-.5)*1.25*f1+(r3.gb-.5)*1.3*fa)*rock, dg=((d2.gb-.5)*.75*f1+(d3.gb-.5)*1.05*fa+(d4.gb-.5)*.9*fb)*(1.-rock)*mix(.55,.16,snow)+snow*((ws.gb-.5)*.55*f1+(wf.gb-.5)*.42*fa)+(d3.gb-.5)*veg*1.6*fa+(d2.gb-.5)*veg*.8; dg+=(d1.gb-.5)*.35;
         vec3 T=wn.y>.62?vec3(dr.x,0.,dr.y):(wn.x>wn.z?vec3(0.,dr.y,dr.x):vec3(dr.x,dr.y,0.)); vec3 N=normalize(n+T*1.15-vec3(dg.x,0.,dg.y)*1.2);
         float ao=bk.w*bk.w*mix(1.,.45+.62*r1.a,rock*.8)*mix(1.,.4+.75*r2.a,rock*.7*f1)*mix(1.,clamp(d2.r*1.3+.25,.5,1.1),veg*.7+.15);
         float wrap=veg*.22+snow*.10, nl=max((dot(N,uSun)+wrap)/(1.+wrap),0.); nl*=smoothstep(-.05,.12,dot(n,uSun)+.04);

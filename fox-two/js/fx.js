@@ -29,15 +29,15 @@ const PF = COMMON + OCC + /* glsl */`uniform sampler2D tPuff; varying vec2 vQ; v
     if(vK==${SPARK}){ float a=pow(1.-r,1.5)*(1.-vT*vT); gl_FragColor=vec4(vC.rgb*a*vC.a*o,0.); return; }
     vec3 f=normalize(vP-uCam), zen=skyAt(vec3(0,1,0)); float mu=dot(f,uSun), cs=cloudShade(vP); vec3 amb=zen*.95+uSunCol*.030; float ph=.75+hgp(mu,.62)*3.2;
     if(vK==${TRAIL}){ // a length of smoke trail: a noisy cylinder that frays as it ages
-      float al=vS+vQ.y; float n=texture2D(tDetail,vec2(al/31.,vQ.x*.10+vS*.0003)).r, n2=texture2D(tDetail,vec2(al/9.5+.3,vQ.x*.21-vT*.2)).a, n3=texture2D(tDetail,vec2(al/83.,.4+vT*.1)).r;
-      float x=vQ.x*(1.+(n3-.5)*.9*vT)+(n3-.5)*1.3*sqrt(vT), h=sqrt(max(0.,1.-x*x)); float d=h*(1.15-vT*.3)-((1.-n)*.95+(1.-n2)*.5-.35)*mix(.45,1.25,vT); d=smoothstep(0.,mix(.35,.75,vT),d);
-      float e=clamp((vC.y-abs(vQ.y))/max(.01,2.*(vC.y-vC.z)),0.,1.); vec3 N=normalize(vR*(x+(n-.5)*1.3)+vU*(h+.15)); float l=clamp(dot(N,uSun)*.55+.5,0.,1.); bool dk=vC.a<0.; float a=d*e*abs(vC.a)*pow(1.-vT,1.35)*smoothstep(0.,.012,vT);
+      float al=vS+vQ.y, w=vC.x; vec2 q=vec2(al,vQ.x*w); float n=texture2D(tDetail,q/vec2(19.,13.)+vT*.03).r, n2=texture2D(tDetail,q/5.3+vec2(.3,-vT*.12)).a, n3=texture2D(tDetail,vec2(al/61.,.4+vT*.1)).r, n4=texture2D(tDetail,q/1.9).r;
+      float x=vQ.x*1.12+(n3-.5)*1.5*sqrt(vT)*(1.-vQ.x*vQ.x), h=max(0.,1.-x*x); float d=h*h*(1.9-vT*.5)-((1.-n)*1.15+(1.-n2)*.75+(1.-n4)*.3-.62)*mix(.75,1.35,vT); d=1.-exp(-max(d,0.)*mix(3.2,1.7,vT));
+      float e=clamp((vC.y-abs(vQ.y))/max(.01,2.*(vC.y-vC.z)),0.,1.); vec3 N=normalize(vR*(x*1.1+(n2-.5)*1.7+(n4-.5)*.6)+vU*(h*.8+.1+(n-.5))); float l=clamp(dot(N,uSun)*.6+.42,0.,1.); bool dk=vC.a<0.; float a=d*e*abs(vC.a)*pow(1.-vT,1.2)*smoothstep(0.,.012,vT);
       vec3 al3=dk?vec3(.035,.034,.034):vec3(.80,.80,.81); vec3 L=uSunCol*cs*(l*l*.21*ph+.020)+amb; gl_FragColor=vec4(aerial(al3*L,vP)*a,a)*o; return; }
     vec2 c=vec2(mod(floor(vS*8.),4.),floor(vS*2.)), uv=(vQ*vec2(.5,-.5)+.5)*.984+.008; vec2 b=vec2((c.x+uv.x)*.25,(c.y+uv.y)/6.), dy=vec2(0.,1./3.); vec3 A=texture2D(tPuff,b).rgb, B=texture2D(tPuff,b+dy).rgb, D=texture2D(tPuff,b+2.*dy).rgb; A=pow(A,vec3(1.333)); B=pow(B,vec3(1.333)); D=pow(D,vec3(1.333));
     vec3 S=vec3(dot(uSun,vR),dot(uSun,vU),mu), W=S*S; float lit=(S.x>0.?A.r:A.g)*W.x+(S.y>0.?A.b:B.r)*W.y+(S.z>0.?B.b*(.75+hgp(mu,.7)*2.4):B.g)*W.z;
     float up=vU.y; float sk=mix(B.g,up>0.?A.b:B.r,abs(up)*.8); float fray=texture2D(tDetail,vQ*.33+vS*5.+vT*.03).r-.5; float a0=smoothstep(vT*.42,vT*.42+.62,D.r+fray*.6*vT)*smoothstep(1.,.86,r);
     vec3 L=uSunCol*cs*lit*.36+amb*(.35+sk*.95); float fade=pow(1.-vT,vK==${VAPOR}?1.:1.25)*smoothstep(0.,.03,vT);
-    if(vK==${FIRE}){ float T=(D.g*1.35+.34+fray*.7)*(1.-vT*1.05)*vC.a-vT*.30; vec3 e=hot(T*1.35)*pow(max(T,0.),1.7)*30.; float a=min(1.,a0*1.25)*pow(1.-vT,.7); gl_FragColor=vec4(aerial(vC.rgb*L,vP)*a*(1.-.6*smoothstep(.1,.6,T))+e*a,a)*o; return; }
+    if(vK==${FIRE}){ float T=(D.g*1.35+.34+fray*.7)*(1.-vT*1.05)*vC.a-vT*.30; T=max(T,0.); vec3 e=vec3(1.,.34*T+.02,.055*T*T*T)*pow(T,2.4)*13.; float a=min(1.,a0*1.25)*pow(1.-vT,.7); gl_FragColor=vec4(aerial(vC.rgb*L,vP)*a*(1.-.7*smoothstep(.15,.7,T))+e*a,a)*o; return; }
     float a=a0*vC.a*fade; gl_FragColor=vec4(aerial(vC.rgb*L,vP)*a,a)*o; }`;
 
 export class Fx {
@@ -68,7 +68,7 @@ export class Fx {
   }
   rand(s) { return q.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(2 * s); }
   explode(p, vel, k = 1) {
-    w.copy(vel).multiplyScalar(.45); this.put(GLOW, p, w, .13, 26 * k, 95 * k, 150, 105, 66); this.put(GLOW, p, w, .75, 50 * k, 20 * k, 20, 7.5, 2.2);
+    w.copy(vel).multiplyScalar(.45); this.put(GLOW, p, w, .13, 26 * k, 95 * k, 110, 70, 38); this.put(GLOW, p, w, .38, 40 * k, 30 * k, 12, 4.2, 1.2);
     for (let i = 0; i < 9 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(1.5 * k)), this.rand(11 * k).add(w), .75 + rnd() * .5, 4 * k, (13 + rnd() * 7) * k, .06, .055, .05, 1.55);               // core
     for (let i = 0; i < 20 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(3.5 * k)), this.rand(30 * k).add(w), 1.0 + rnd() * 1.1, 2.4 * k, (8 + rnd() * 9) * k, .05, .047, .045, 1.0 + rnd() * .45);   // rolling flame
     for (let i = 0; i < 20 * k; i++) this.put(SMOKE, v.copy(p).add(this.rand(5 * k)), this.rand(15 * k).add(w), 4.5 + rnd() * 6, 5 * k, (15 + rnd() * 15) * k, .075, .072, .07, .92);

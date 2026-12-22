@@ -185,10 +185,10 @@ void main(){
   vec2 e=1./uRes; vec3 n=(texture2D(t,u+vec2(e.x,0.)).rgb+texture2D(t,u-vec2(e.x,0.)).rgb+texture2D(t,u+vec2(0.,e.y)).rgb+texture2D(t,u-vec2(0.,e.y)).rgb)*.25; vec3 sh=c/(1.+c),sn=n/(1.+n); sh=clamp(sh+(sh-sn)*.32,0.,.995); c=sh/(1.-sh);
   if(uSpeed>.01){ vec3 b=vec3(0); for(int i=1;i<6;i++) b+=texture2D(t,vUv-p*float(i)*.004*uSpeed*r).rgb; c=mix(c,b/5.,smoothstep(.25,1.4,r)*.8); }
   c+=texture2D(tBloom,vUv).rgb*.026+texture2D(tStreak,vUv).rgb*vec3(.55,.75,1.25)*.020;
-  float ev=clamp(-(texture2D(tLum,vec2(.5)).r)+.12,-1.1,1.0); c*=uExp*exp2(ev*.62);
+  float ev=clamp(-(texture2D(tLum,vec2(.5)).r)-.05,-1.1,1.0); c*=uExp*exp2(ev*.78);
   c=aces(c*1.08); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11));
-  c=mix(c,c*c*(3.-2.*c),.55); c+=(vec3(-.010,.002,.020)*(1.-l)+vec3(.022,.008,-.020)*l)*smoothstep(0.,.25,l);            // cool shadows, warm highlights
-  c=mix(vec3(l),c,.93-.8*clamp(uG*1.4,0.,1.)); 
+  c=mix(c,c*c*(3.-2.*c),.72); c+=(vec3(-.012,.002,.020)*(1.-l)+vec3(.010,.004,-.006)*l)*smoothstep(0.,.25,l);            // cool shadows, warm highlights
+  c=mix(vec3(l),c,.87-.8*clamp(uG*1.4,0.,1.)); 
   c*=1.-.055*r*r-.05*r; float R=length(p*vec2(1.,.85)); c*=1.-smoothstep(1.35-uG*1.45,1.75-uG*1.45,R)*min(1.,uG*3.); c*=1.-smoothstep(.85,1.,uG);
   c=mix(c,vec3(.55,.02,.0)*(.3+l),uRed*(.35+.4*r)); c+=vec3(.5,.06,.02)*uHit*r*.35;
   c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5)*.020;

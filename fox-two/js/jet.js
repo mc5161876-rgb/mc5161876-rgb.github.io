@@ -7,7 +7,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (x, a, b) => x < a ? a :
 const SHADE = COMMON.replace(/#define PI.*\n/, '').replace(/precision .*\n/, '');
 // paint: scheme 0 blotch, 1 two-tone, 2 livery greys, 3 ghost grey, 4 digital. Colours are linear-looking sRGB greys, darkest first.
 const LOOK = {
-  raptor: { scheme: 0, col: ['#3b4247', '#5d666c', '#7b858b'], metal: .55, rough: .40, glass: '#4a3a1c', gold: .5 },
+  raptor: { scheme: 0, col: ['#495157', '#5f696f', '#717b81'], metal: .55, rough: .40, glass: '#4a3a1c', gold: .5 },
   falcon: { scheme: 1, col: ['#3f474d', '#59636a', '#7a858c'], metal: .42, rough: .42, glass: '#2a2a26', gold: .25 },
   tomcat: { scheme: 2, col: ['#15181b', '#59626a', '#8b949a'], metal: .22, rough: .50, glass: '#20262a', gold: .05 },
   warthog: { scheme: 3, col: ['#4c565c', '#69747a', '#8d989d'], metal: .15, rough: .58, glass: '#20282a', gold: .0 },
@@ -104,7 +104,7 @@ const BURNT = /* glsl */`
   totalEmissiveRadiance+=vec3(1.,.30,.07)*(pow(dp,1.6)*(9.*uFire.x+.16*uFire.y)+uFire.x*.55)*(.6+.8*n3.r);`;
 const GLOW = /* glsl */`
   vec3 P=vO, n0=normalize(vN0); float ao=1., rough=.8, met=.1, bh=0.; diffuseColor.rgb=vec3(.05); vec4 e=uExit[0]; if(distance(P.xy,uExit[1].xy)<distance(P.xy,e.xy)) e=uExit[1]; float r=length(P.xy-e.xy)/e.w;
-  float fl=.85+.15*sin(uTime*97.+r*9.); totalEmissiveRadiance+=vec3(1.,.42,.12)*(uFire.x*42.*fl+uFire.y*.75)*mix(1.25,.55,smoothstep(.1,1.,r))+vec3(.2,.3,1.)*uFire.x*5.;`;
+  float fl=.85+.15*sin(uTime*97.+r*9.); totalEmissiveRadiance+=vec3(1.,.42,.12)*(uFire.x*16.*fl+uFire.y*.75)*mix(1.25,.55,smoothstep(.1,1.,r))+vec3(.2,.3,1.)*uFire.x*5.;`;
 const SOLID = c => /* glsl */`vec3 P=vO, n0=normalize(vN0); float ao=vAO, rough=${c[1]}, met=${c[2]}, bh=0.; diffuseColor.rgb=vec3(${c[0]})*mix(.4,1.,ao);`;
 const PARS = /* glsl */`varying vec3 vO,vN0,vW; varying float vAO; varying vec2 vUv0; uniform sampler2D tAtlas,tPanel,tDetail,tShark; uniform vec3 uC0,uC1,uC2,uTeam,uBox; uniform vec4 uExit[2]; uniform vec2 uFire; uniform float uRough,uMetal,uGrime,uVis,uHotK;
 vec3 bump(vec3 p,vec3 N,float h){ vec3 sx=dFdx(p), sy=dFdy(p); vec3 a=cross(sy,N), b=cross(N,sx); float d=dot(sx,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); return normalize(abs(d)*N-g); }`;
@@ -120,7 +120,7 @@ function inject(m, body, u, defs, nozAt) {
       .replace('#include <map_fragment>', body).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=met;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bump(-vViewPosition,normal,bh); roughnessFactor=min(1.,sqrt(roughnessFactor*roughnessFactor+min(.12,2.*dot(fwidth(normal),fwidth(normal))*.25)));')
       .replace('#include <aomap_fragment>', /* glsl */`float cs=cloudShade(vW)*uVis; reflectedLight.directDiffuse*=cs*mix(.45,1.,smoothstep(0.,.5,ao)); reflectedLight.directSpecular*=cs*smoothstep(0.,.45,ao); reflectedLight.indirectDiffuse*=ao; { float nv=saturate(dot(normal,normalize(vViewPosition))); reflectedLight.indirectSpecular*=saturate(pow(nv+ao,exp2(-16.*roughnessFactor-1.))-1.+ao)*mix(.7,1.,cs); }
-        for(int i=0;i<2;i++){ vec3 L=uExit[i].xyz+vec3(0.,0.,1.6)-vO; float d2=dot(L,L); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.42,.13)*uFire.x*uHotK*max(0.,dot(n0,L)/sqrt(d2)+.15)/(d2+1.2)*smoothstep(0.,.4,ao); }`)
+        for(int i=0;i<2;i++){ vec3 L=uExit[i].xyz+vec3(0.,0.,1.6)-vO; float d2=dot(L,L); if(gl_FrontFacing) totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.42,.13)*uFire.x*uHotK*max(0.,dot(n0,L)/sqrt(d2)+.15)/(d2+1.2)*smoothstep(0.,.4,ao); }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=airR(gl_FragColor.rgb,vW);'); };
   m.customProgramCacheKey = () => JSON.stringify(m.defines) + body.length; return m;
 }
