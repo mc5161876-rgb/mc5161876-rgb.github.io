@@ -31,7 +31,7 @@ const PF = COMMON + OCC + /* glsl */`uniform sampler2D tPuff; varying vec2 vQ; v
     if(vK==${TRAIL}){ // a length of smoke trail: a noisy cylinder that frays as it ages
       float al=vS+vQ.y, w=vC.x; vec2 q=vec2(al,vQ.x*w); float n=texture2D(tDetail,q/vec2(19.,13.)+vT*.03).r, n2=texture2D(tDetail,q/5.3+vec2(.3,-vT*.12)).a, n3=texture2D(tDetail,vec2(al/61.,.4+vT*.1)).r, n4=texture2D(tDetail,q/1.9).r;
       float x=vQ.x*1.12+(n3-.5)*1.5*sqrt(vT)*(1.-vQ.x*vQ.x), h=max(0.,1.-x*x); float d=h*h*(1.9-vT*.5)-((1.-n)*1.15+(1.-n2)*.75+(1.-n4)*.3-.62)*mix(.75,1.35,vT); d=1.-exp(-max(d,0.)*mix(3.2,1.7,vT));
-      float e=clamp((vC.y-abs(vQ.y))/max(.01,2.*(vC.y-vC.z)),0.,1.); vec3 N=normalize(vR*(x*1.1+(n2-.5)*1.7+(n4-.5)*.6)+vU*(h*.8+.1+(n-.5))); float l=clamp(dot(N,uSun)*.6+.42,0.,1.); bool dk=vC.a<0.; float a=d*e*abs(vC.a)*pow(1.-vT,1.2)*smoothstep(0.,.012,vT);
+      float e=clamp((vC.y-abs(vQ.y))/max(.01,2.*(vC.y-vC.z)),0.,1.); vec3 N=normalize(vR*(x*1.1+(n2-.5)*1.7+(n4-.5)*.6)+vU*(h*.8+.1+(n-.5))); float l=clamp(dot(N,uSun)*.6+.42,0.,1.); bool dk=vC.a<0.; float a=1.-pow(1.-min(.985,d*abs(vC.a)*pow(1.-vT,1.2)*smoothstep(0.,.012,vT)),e); // neighbours add up to one even trail
       vec3 al3=dk?vec3(.035,.034,.034):vec3(.80,.80,.81); vec3 L=uSunCol*cs*(l*l*.21*ph+.020)+amb; gl_FragColor=vec4(aerial(al3*L,vP)*a,a)*o; return; }
     vec2 c=vec2(mod(floor(vS*8.),4.),floor(vS*2.)), uv=(vQ*vec2(.5,-.5)+.5)*.984+.008; vec2 b=vec2((c.x+uv.x)*.25,(c.y+uv.y)/6.), dy=vec2(0.,1./3.); vec3 A=texture2D(tPuff,b).rgb, B=texture2D(tPuff,b+dy).rgb, D=texture2D(tPuff,b+2.*dy).rgb; A=pow(A,vec3(1.333)); B=pow(B,vec3(1.333)); D=pow(D,vec3(1.333));
     vec3 S=vec3(dot(uSun,vR),dot(uSun,vU),mu), W=S*S; float lit=(S.x>0.?A.r:A.g)*W.x+(S.y>0.?A.b:B.r)*W.y+(S.z>0.?B.b*(.75+hgp(mu,.7)*2.4):B.g)*W.z;
@@ -66,12 +66,12 @@ export class Fx {
     for (const P of this.pool) if (P.hi >= 0) { for (const k in P.A) { const a = P.A[k]; a.clearUpdateRanges(); a.addUpdateRange(P.lo * 4, (P.hi - P.lo + 1) * 4); a.needsUpdate = true; } P.lo = P.n; P.hi = -1; }
     let n = 0; for (const b of tracers) if (b.tr && n < this.TN) { this.tp.setXYZ(n, b.p.x, b.p.y, b.p.z); this.tv.setXYZ(n, b.v.x * .016, b.v.y * .016, b.v.z * .016); n++; } this.tg.instanceCount = n; this.tp.needsUpdate = this.tv.needsUpdate = true;
   }
-  rand(s) { return q.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(2 * s); }
+  rand(s) { do q.set(rnd() - .5, rnd() - .5, rnd() - .5); while (q.lengthSq() > .25); return q.multiplyScalar(2 * s); }
   explode(p, vel, k = 1) {
     w.copy(vel).multiplyScalar(.45); this.put(GLOW, p, w, .13, 26 * k, 95 * k, 110, 70, 38); this.put(GLOW, p, w, .38, 40 * k, 30 * k, 12, 4.2, 1.2);
-    for (let i = 0; i < 9 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(1.5 * k)), this.rand(11 * k).add(w), .75 + rnd() * .5, 4 * k, (13 + rnd() * 7) * k, .06, .055, .05, 1.55);               // core
-    for (let i = 0; i < 20 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(3.5 * k)), this.rand(30 * k).add(w), 1.0 + rnd() * 1.1, 2.4 * k, (8 + rnd() * 9) * k, .05, .047, .045, 1.0 + rnd() * .45);   // rolling flame
-    for (let i = 0; i < 20 * k; i++) this.put(SMOKE, v.copy(p).add(this.rand(5 * k)), this.rand(15 * k).add(w), 4.5 + rnd() * 6, 5 * k, (15 + rnd() * 15) * k, .075, .072, .07, .92);
+    for (let i = 0; i < 20 * k; i++) this.put(SMOKE, v.copy(p).add(this.rand(5 * k)), this.rand(17 * k).add(w), 4.5 + rnd() * 6, 4 * k, (14 + rnd() * 15) * k, .075, .072, .07, .92);
+    for (let i = 0; i < 22 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(4 * k)), this.rand(33 * k).add(w), 1.1 + rnd() * 1.2, 2.4 * k, (8 + rnd() * 9) * k, .05, .047, .045, 1.0 + rnd() * .5);    // rolling flame
+    for (let i = 0; i < 10 * k; i++) this.put(FIRE, v.copy(p).add(this.rand(2.5 * k)), this.rand(15 * k).add(w), .8 + rnd() * .7, 4 * k, (12 + rnd() * 7) * k, .06, .055, .05, 1.6);                // core
     for (let i = 0; i < 60 * k; i++) this.put(SPARK, p, this.rand(130).add(w), .5 + rnd() * 1.7, .13, .05, 60, 26, 7);
     for (let i = 0; i < 9 * k; i++) { const d = this.rand(1).clone().normalize().multiplyScalar(45 + rnd() * 75).add(w); let y = 0; const h = v.copy(p).clone(), n = 11; for (let j = 0; j < n; j++) { const s = d.clone().multiplyScalar(.075 * (1 - j / n * .55)); y += .05 * j; s.y -= y * .55; h.addScaledVector(s, .5); this.trail(h, s, o.copy(d).multiplyScalar(.10), 2.4 + (n - j) * .16, .9 * k * (1 - j / n * .5), 3.6 * k, -.85); if (j > 4) this.put(FIRE, h, o, .35 + j * .03, .8 * k, 1.7 * k, .05, .05, .05, 1.6); h.addScaledVector(s, .5); } } // burning pieces arcing away
   }
