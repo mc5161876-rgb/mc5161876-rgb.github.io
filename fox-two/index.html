@@ -6,6 +6,7 @@
 <meta name="claude:search" content="Fox Two is a multiplayer fighter jet dogfighting game in 3D. Players pick an F-22, F-16, F-14, A-10 or Su-57, each with its own speed, turning, toughness and weapons, and fly between snowy mountains and fjords, lock on with heat-seeking and radar missiles, fire a rotary cannon and drop flares, against friends or AI pilots. Realistic sky, volumetric clouds and flight physics; similar to the jet combat in Battlefield or Ace Combat.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="preload" as="image" href="assets/menu/poster.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Saira+Condensed:wght@600;700&display=swap">
 <style>
@@ -16,53 +17,85 @@ body{margin:0;overflow:hidden;background:#12384d;color:var(--ink);font:16px/1.5 
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 [hidden]{display:none!important}
 #hud{cursor:crosshair}
-#load{position:fixed;inset:0;display:grid;place-content:end start;padding:8vmin;gap:14px;background:linear-gradient(#1c5a80,#8fb9c9 62%,#0d3a50 62.3%,#071f2d);z-index:5}
-h1{margin:0;font:700 clamp(54px,9vw,112px)/.86 "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:-.01em}
-.track{width:min(420px,80vw);height:5px;background:#ffffff33}
-#bar{height:100%;width:0;background:var(--ink)}
-body:not([data-state]) #menu,body[data-state] #load{display:none}
-#menu{position:fixed;inset:0;overflow:auto;z-index:4;background:linear-gradient(90deg,#061a26e8 0,#061a26c4 420px,#061a2600 760px)}
-.panel{width:min(500px,100%);padding:clamp(20px,5vh,56px) clamp(20px,4vw,56px);display:grid;gap:22px}
-.panel h1{font-size:clamp(50px,7.4vw,92px)}
+#load{position:fixed;inset:0;z-index:5;display:grid;align-content:end;gap:16px;padding:clamp(24px,5vw,72px);background:#0a2230 url(assets/menu/poster.webp) center/cover;transition:opacity .9s ease,visibility .9s}
+#load::before{content:"";position:absolute;inset:0;background:linear-gradient(#061a2600 25%,#061a26e6)}
+#load>*{position:relative}
+#load h1{width:min(760px,82vw)}
+#load p{max-width:58ch}#load .invited{color:var(--ink);font-size:20px}
+body[data-state] #load{opacity:0;visibility:hidden;pointer-events:none}body:not([data-state]) #menu{visibility:hidden}
+h1{margin:0;line-height:0}h1 svg{display:block;width:100%;height:auto;overflow:hidden}
+.track{width:min(760px,82vw);height:6px;background:#ffffff33}
+#bar{height:100%;width:0;background:var(--hot)}
+#menu{position:fixed;inset:0;overflow:auto;z-index:4;background:linear-gradient(90deg,#061a26d9,#061a2600 48%),linear-gradient(#061a2699,#061a2600 18%,#061a2600 50%,#061a26b3 74%,#061a26e6)}
+#menu[data-tab=controls],#menu[data-tab=settings],#menu[data-tab=how]{background:linear-gradient(90deg,#061a26f0 0,#061a26e0 620px,#061a2640 920px)}
+[data-state=play] #menu[data-tab=play]{background:#061a26c4}
+.panel{min-height:100%;padding:clamp(18px,3.6vh,36px) clamp(18px,3.4vw,52px);display:grid;grid-template-rows:auto 1fr;gap:clamp(18px,4vh,40px)}
 p{margin:0;color:var(--dim)}
-button,input,select{font:inherit;color:inherit;border-radius:3px;min-height:44px}
-button{border:1px solid var(--line);background:#ffffff1c;padding:8px 18px;cursor:pointer}
-button:hover{background:#ffffff33}
-button.go{background:var(--hot);border-color:var(--hot);color:#1c0a03;font-weight:700;font-size:18px;min-height:52px}
-button.go:hover{background:#ff855f}
+button,input,select{font:inherit;color:inherit;border-radius:0;min-height:44px}
+button{border:1px solid var(--line);background:#0b2938b3;padding:8px 18px;cursor:pointer}
+button:hover{background:#1d4558}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-input:not([type=range],[type=checkbox]),select{width:100%;border:1px solid var(--line);background:#04141ecc;padding:8px 12px}
+/* the big actions share the 45 degree corner of the painted lettering */
+.big{display:block;width:100%;border:0;padding:12px 30px 12px 20px;text-align:left;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%);background:#e9f1f226}
+.big b{display:block;font:700 30px/1.1 "Saira Condensed","Arial Narrow",sans-serif}.big span{font-size:14px;color:var(--dim)}
+.big:hover{background:#e9f1f240}.big:focus-visible{outline-offset:-4px}
+.big.go,.go{background:var(--hot);border-color:var(--hot);color:#1c0a03}.big.go span{color:#3a1406}.big.go:hover,.go:hover{background:#ff8a63}.big.go:focus-visible{outline-color:#1c0a03}
+.plain{border:0;background:none;padding:8px 0;text-align:left;text-decoration:underline;text-underline-offset:4px;color:var(--ink);justify-self:start}.plain:hover{background:none;color:var(--hot)}
+input:not([type=range],[type=checkbox],[type=radio]),select{width:100%;border:1px solid var(--line);background:#04141ecc;padding:8px 12px}
+input::placeholder{color:#8fa7b1}
 select option{background:#0a2230}
 label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
-.row{display:flex;gap:10px}.row>*{flex:1}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:flex;gap:8px}.row>:first-child{flex:1}
 .check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--hot)}
-.stack{display:grid;gap:10px}
+.stack{display:grid;gap:10px;align-content:start}
 details{border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;min-height:32px;font-weight:700}
 details>div{padding-top:12px}
-#tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
-#tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:3px 3px 0 0;background:none;color:var(--dim);font-weight:700}
-#tabs button:hover{background:#ffffff1c}#tabs [aria-selected=true]{color:var(--ink);border-bottom-color:var(--hot)}
-.pane{display:grid;gap:22px}
+.top{display:flex;align-items:center;gap:clamp(18px,4vw,60px);flex-wrap:wrap}
+.top h1{width:clamp(170px,17vw,250px)}
+#tabs{display:flex;gap:4px}
+#tabs button{border:0;border-bottom:3px solid transparent;background:none;padding:8px 14px;color:var(--ink);text-shadow:0 1px 6px #061a26}
+#tabs button:hover{border-bottom-color:#ffffff66}#tabs [aria-selected=true]{font-weight:700;border-bottom-color:var(--hot)}
+#resume{margin-left:auto;font-weight:700;padding:8px 26px}
+.pane{display:grid;gap:22px;align-content:start;width:min(540px,100%)}
+#tab-play{width:auto;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-content:stretch;align-items:end}
+#act{display:grid;gap:14px}
 h2{margin:14px 0 2px;font-size:16px}#binds h2:first-child{margin-top:0}
+#here{font-size:14px}#match{border:0;padding:0}#match summary{line-height:1.35}#rules{display:block;margin-left:1.15em;font-weight:400;font-size:14px;color:var(--dim)}#match[open] #rules{display:none}h2.t{outline:0;margin:0;font:700 36px/1.05 "Saira Condensed","Arial Narrow",sans-serif}
+#link{font-size:14px;color:var(--dim)}#code2{color:var(--ink);letter-spacing:.08em}
+.seg{border:0;margin:0;padding:0}.seg legend{padding:0 0 5px;font-size:14px;color:var(--dim)}
+.seg div{display:flex;gap:2px}
+.seg label{flex:1 1 auto;position:relative;display:grid;place-items:center;min-height:40px;padding:4px 8px;background:#0b2938cc;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
+.seg input{position:absolute;inset:0;opacity:0;min-height:0;margin:0;cursor:pointer}
+.seg label:hover{background:#1d4558}.seg label:has(:checked){background:var(--ink);color:#0a2230;font-weight:700}.seg label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px;z-index:1}
+#dock{display:grid;gap:16px;min-width:0}
+#about{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:8px 40px;align-items:end}
+#about h2{margin:0;font:700 40px/1 "Saira Condensed","Arial Narrow",sans-serif}#about p{color:var(--ink);text-shadow:0 1px 8px #061a26}
+#jetnote{max-width:52ch;margin-top:6px}#jetswap{color:var(--hot)!important;font-weight:700}
+fieldset#rail{border:0;margin:0;padding:0;min-width:0}
+#rail legend{padding:0 0 6px;font-size:14px;color:var(--dim)}
+#jets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.jet{position:relative;display:block;padding:8px 12px 10px;background:#0b2938b3;cursor:pointer;line-height:1.3;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);border-bottom:4px solid #ffffff2e}
+.jet b{display:block;font:700 26px/1.1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink)}.jet span{font-size:13px}
+.jet img{display:block;width:100%;height:auto;aspect-ratio:2.4;transition:transform .25s ease;opacity:.72}
+.jet input{position:absolute;opacity:0;inset:0;min-height:0}
+.jet:hover{background:#1d4558cc}.jet:hover img{opacity:1}
+.jet:has(:checked){background:#f3f7f62e;border-bottom-color:var(--hot);color:var(--ink)}.jet:has(:checked) img{opacity:1;transform:scale(1.06)}
+.jet:has(:focus-visible){outline:2px solid #fff;outline-offset:-5px}
+dl#jetstats{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:14px;text-shadow:0 1px 6px #061a26}
+dt{font-weight:400;white-space:nowrap}dd{margin:0}
+#jetstats dd{align-self:center;display:grid;grid-template-columns:repeat(10,1fr);gap:2px}#jetstats i{height:9px;background:#ffffff33}#jetstats i.on{background:var(--ink)}
+#phone{display:none;color:var(--ink);background:#7a2a10;padding:10px 14px}
+@media (hover:none) and (pointer:coarse){#phone{display:block}}
+@media (max-width:960px){#tab-play{grid-template-columns:1fr;align-items:start}#dock{order:1}#about{grid-template-columns:1fr}#jets{display:flex;overflow-x:auto}.jet{flex:0 0 150px}.top h1{width:150px}#menu,#menu[data-tab=play]{background:#061a26b8}#tabs{flex-wrap:wrap}#tabs button{padding:8px 10px}}
+@media (min-width:961px) and (max-height:760px){.jet span{display:none}.big{padding-block:8px}.jet{padding-block:5px 6px}#about h2{font-size:32px}#act{gap:9px}#act .stack{gap:7px}.seg legend{float:left;width:112px;padding:8px 8px 0 0;font-size:13px;line-height:1.2}.seg label{min-height:36px;font-size:13px;padding:2px 5px}.t{font-size:30px!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #binds{display:grid;gap:6px}.bind{display:grid;grid-template-columns:1fr 112px 112px;gap:6px;align-items:center;font-size:14px;line-height:1.25}
 .key{min-height:36px;padding:4px 6px;font-size:13px;background:#04141ecc}.key.none{color:var(--dim);border-style:dashed}.key.bad{color:var(--hot);border-color:var(--hot)}.key.wait{background:var(--hot);border-color:var(--hot);color:#1c0a03;font-weight:700}
 #bindsay{position:sticky;bottom:0;background:#061a26;color:var(--ink);padding:10px 12px;font-size:14px;border-left:3px solid var(--hot)}
 kbd{font:inherit;font-weight:700;color:var(--ink)}
-dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
-dt{font-weight:700;white-space:nowrap}dd{margin:0;color:var(--dim)}
-fieldset{border:0;margin:0;padding:0}legend{padding:0 0 8px;font-weight:700}
-#jets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.jet{position:relative;gap:0;padding:9px 14px;border:1px solid var(--line);border-radius:3px;background:#04141e99;cursor:pointer;line-height:1.35}
-.jet b{font:700 26px/1.1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink)}
-.jet input{position:absolute;opacity:0;inset:0;min-height:0}
-.jet:hover{background:#ffffff1c}.jet:has(:checked){border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot);background:#ff6a3d24}.jet:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
-#jetstats dd{align-self:center;height:7px;background:#ffffff26}#jetstats i{display:block;height:100%;background:var(--ink)}
-#jetload{font-size:14px}
-#code{text-transform:uppercase}
-#code2{color:var(--ink)}
+#code{text-transform:uppercase}#code::placeholder{text-transform:none}
 #board{position:fixed;inset:0;margin:auto;width:min(560px,92vw);height:max-content;background:#061a26e0;padding:20px 26px;z-index:3;pointer-events:none}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{font-size:13px;color:var(--dim);font-weight:400;text-align:left}td{padding:7px 0;border-top:1px solid var(--line)}
@@ -73,46 +106,50 @@ a{color:#9fd4ff}
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="hud"></canvas>
-<div id="load"><h1>Fox Two</h1><div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p></div>
+<div id="load"><p class="invited" id="invited" hidden></p><h1 data-logo="Fox Two">Fox Two</h1><div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p><p>“Fox two” is what a pilot calls over the radio when they fire a heat-seeking missile.</p></div>
 <div id="net" role="status"></div>
 <div id="board" hidden><table><thead><tr><th>Pilot</th><th>Jet</th><th></th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
-<main id="menu"><div class="panel">
-  <h1>Fox Two</h1>
-  <button class="go" id="resume" hidden>Back to the fight</button>
-  <div id="tabs" role="tablist"><button role="tab" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button><button role="tab" data-tab="controls" aria-controls="tab-controls" aria-selected="false">Controls</button><button role="tab" data-tab="settings" aria-controls="tab-settings" aria-selected="false">Settings</button></div>
+<main id="menu" data-tab="play"><div class="panel">
+  <header class="top"><h1 data-logo="Fox Two">Fox Two</h1>
+    <div id="tabs" role="tablist"><button role="tab" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button><button role="tab" data-tab="controls" aria-controls="tab-controls" aria-selected="false">Controls</button><button role="tab" data-tab="settings" aria-controls="tab-settings" aria-selected="false">Settings</button><button role="tab" data-tab="how" aria-controls="tab-how" aria-selected="false">How to fly</button></div>
+    <button class="go" id="resume" hidden>Back to the fight</button>
+  </header>
   <div id="tab-play" class="pane" role="tabpanel">
-  <label>Callsign<input id="name" maxlength="16" autocomplete="off" placeholder="Pick a name"></label>
-  <section id="lobby" class="stack">
-    <div id="rtc" class="stack" hidden>
-      <button class="go" id="create">Create a room for friends</button>
-      <div class="row"><input id="code" maxlength="5" placeholder="Room code" aria-label="Room code" autocomplete="off"><button id="join">Join</button></div>
-      <button id="solo">Fly solo against AI</button>
-    </div>
-    <div id="roomplay" class="stack" hidden>
-      <button class="go" id="fly">Fly</button>
-      <p>Everyone who has this page open and presses Fly is in the same battle.</p>
-      <button id="solo2">Practice alone against AI</button>
-    </div>
-  </section>
-  <section id="ingame" class="stack" hidden>
-    <div id="invite" class="stack"><p>Room code <b id="code2"></b></p><button id="copy">Copy invite link</button></div>
+  <div id="act">
+    <p id="phone">Fox Two needs a computer with a keyboard and mouse. Open this link there to play.</p>
+    <h2 class="t" id="head" tabindex="-1" hidden></h2>
+    <label id="who">Your name<input id="name" maxlength="16" autocomplete="off" placeholder="What friends will see"></label>
+    <section id="lobby" class="stack">
+      <div id="rtc" class="stack" hidden>
+        <button class="big go" id="friends"><b>Play with friends</b><span>Get a link to send them</span></button>
+        <button class="big" id="solo"><b>Play alone</b><span>Dogfight computer pilots</span></button>
+        <div class="row"><input id="code" maxlength="5" placeholder="Got a room code?" aria-label="Room code" autocomplete="off"><button id="join">Join</button></div>
+      </div>
+      <div id="guest" class="stack" hidden>
+        <button class="big go" id="accept"><b>Join the fight</b><span>Your friend's room is <span id="code3"></span></span></button>
+        <button class="plain" id="decline">Play something else</button>
+      </div>
+      <div id="roomplay" class="stack" hidden>
+        <button class="big go" id="fly"><b>Fly</b><span>With everyone who has this page open</span></button>
+        <button class="big" id="solo2"><b>Play alone</b><span>Dogfight computer pilots</span></button>
+      </div>
+    </section>
+    <div id="invite" class="stack" hidden><p>Send this link to your friends. It puts them in your room, <b id="code2"></b>.</p><div class="row"><input id="link" readonly aria-label="Invite link"><button id="copy">Copy link</button></div><p id="here" role="status">Opening your room</p></div>
+    <p id="matchnote" hidden>The pilot who started the battle sets the match rules.</p>
+    <details id="match"><summary>Match rules <span id="rules"></span></summary><div class="stack">
+      <label>Who fights who<select id="mode"><option value="ffa">Free for all</option><option value="teams">Two teams</option><option value="coop">Us vs computer</option></select></label>
+      <label>Computer pilots<select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+      <label>Their skill<select id="skill"><option value="0">Rookie</option><option value="1">Veteran</option><option value="2">Ace</option></select></label>
+      <label>Kills to win<select id="limit"><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
+    </div></details>
+    <button class="big go" id="start"><b>Fly</b></button>
+    <button class="plain" id="back">Back</button>
     <button id="leave">Leave battle</button>
+  </div>
+  <section id="dock">
+    <div id="about"><div><h2 id="jetname"></h2><p id="jetnote"></p><p id="jetswap" hidden>You switch the next time you respawn.</p></div><dl id="jetstats"></dl></div>
+    <fieldset id="rail"><legend>Pick your jet</legend><div id="jets"></div></fieldset>
   </section>
-  <p id="matchnote" hidden>The pilot who started the battle sets the match rules.</p>
-  <section class="stack"><fieldset><legend>Your jet</legend><div id="jets"></div></fieldset>
-    <p id="jetnote"></p><dl id="jetstats"></dl><p id="jetload"></p><p id="jetswap" hidden>You switch the next time you respawn.</p>
-  </section>
-  <details id="match" open><summary>Match</summary><div class="two">
-    <label>Mode<select id="mode"><option value="ffa">Free for all</option><option value="teams">Two teams</option><option value="coop">Everyone vs AI</option></select></label>
-    <label>AI pilots<select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <label>AI skill<select id="skill"><option value="0">Rookie</option><option value="1">Veteran</option><option value="2">Ace</option></select></label>
-    <label>Kills to win<select id="limit"><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
-  </div></details>
-  <details open><summary>How to fly</summary><div class="stack">
-    <p>Roll into a turn with the mouse, then pull the nose up with <kbd data-bind="up"></kbd> or the mouse. Fire with <kbd data-bind="fire"></kbd>, drop flares with <kbd data-bind="flares"></kbd>. Every key is in the Controls tab, and <kbd data-bind="binds"></kbd> opens it during a fight.</p>
-    <p>Hold <kbd data-bind="slower"></kbd> and <kbd data-bind="ab"></kbd> together and pull to whip the nose round. Let go of the throttle and the jet settles near its best turning speed.</p>
-    <p>Select missiles and keep an enemy ahead of you to lock on. A missile does 650 damage and most jets have about 1,000 health, so it takes two, or about 14 cannon hits. Flares always beat a missile but take a while to come back, so make your enemy spend them first.</p>
-    <p>Fly inside a cloud or below 30 metres (100 feet) and nobody can lock you. Stay out of the fight for 12 seconds and the jet repairs itself, or pass low over the carrier (white cross on the radar) to repair and rearm quickly.</p></div></details>
   </div>
   <div id="tab-controls" class="pane" role="tabpanel" hidden>
     <p>The main keys match Battlefield 6. Click any key to change it. A gamepad works too, with Battlefield's layout.</p>
@@ -135,6 +172,11 @@ a{color:#9fd4ff}
     <p>Norway terrain data © Kartverket, CC BY 4.0. Contains modified Copernicus Sentinel data 2023. Built with three.js and PeerJS.</p>
   </div></details>
   </div>
+  <div id="tab-how" class="pane" role="tabpanel" hidden><div class="stack">
+    <p>Roll into a turn with the mouse, then pull the nose up with <kbd data-bind="up"></kbd> or the mouse. Fire with <kbd data-bind="fire"></kbd>, drop flares with <kbd data-bind="flares"></kbd>. Every key is in the Controls tab, and <kbd data-bind="binds"></kbd> opens it during a fight.</p>
+    <p>Hold <kbd data-bind="slower"></kbd> and <kbd data-bind="ab"></kbd> together and pull to whip the nose round. Let go of the throttle and the jet settles near its best turning speed.</p>
+    <p>Select missiles and keep an enemy ahead of you to lock on. A missile does 650 damage and most jets have about 1,000 health, so it takes two, or about 14 cannon hits. Flares always beat a missile but take a while to come back, so make your enemy spend them first.</p>
+    <p>Fly inside a cloud or below 30 metres (100 feet) and nobody can lock you. Stay out of the fight for 12 seconds and the jet repairs itself, or pass low over the carrier (white cross on the radar) to repair and rearm quickly.</p></div></div>
 </div></main>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="./js/main.js"></script>
