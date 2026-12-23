@@ -3,8 +3,8 @@
 ## Aircraft
 
 The five jets are modified versions of models made by the FlightGear flight simulator community. The changes: parts that are
-not visible in flight were removed, nozzle interiors were added, textures were reduced to surface detail, and the files
-were repacked for the browser. The paint, lighting and effects are drawn by this game. The originals are the preferred
+not visible in flight were removed, nozzle interiors were added, textures were reduced to surface detail, the F-14's
+squadron badge was removed, and the files were repacked for the browser. The paint, lighting and effects are drawn by this game. The originals are the preferred
 form for editing them, and the conversion scripts are in `../tools/aircraft/`.
 
 | File | Original | Authors | Licence |

@@ -12,6 +12,7 @@ def src():
     for k in ['side1','side2','topbottom1','topbottom2']: S[k+'.nasa.png']=H+f'zaretto/f-14b/Models/Liveries/{k}.jollyrogers.png'
     return S
 S=src()
+WIPE={'side1.nasa.png':(98,850,214,994),'side2.nasa.png':(790,850,918,994)}
 def cover(name,size,uvs):
     from PIL import ImageDraw
     w,h=size;im=Image.new('L',size,0);d=ImageDraw.Draw(im)
@@ -21,6 +22,9 @@ def detail(name,size,uvs):
     im=Image.open(S[name]).convert('RGB'); 
     if im.size!=size: im=im.resize(size,Image.LANCZOS)
     a=np.asarray(im).astype(np.float32)/255
+    if name in WIPE: # plain fin where the squadron badge was: the game paints the American flag there (js/jet.js)
+        x0,y0,x1,y1=WIPE[name]; a=a.copy(); r=a[y0:y1,x0:x1]; from scipy.ndimage import binary_dilation as D,distance_transform_edt as E
+        k=D(r.max(2)>.06,iterations=5); q=E(k,return_distances=False,return_indices=True); r[:]=np.where(k[...,None],G(r[q[0],q[1]],(9,9,0)),r)
     if name=='Default.png': # yellow primer and blue-grey paint: pick the grey axis on which both match
         s=a.max(2)-a.min(2); yel=(a[...,0]-a[...,2]>.18); Y=a[yel].mean(0); B=a[(~yel)&(a.mean(2)>.45)].mean(0); print('yellow',Y,'blue',B)
         w=np.array([.3,.59,.11]); D=Y-B; w=w-D*(w@D)/(D@D); w/=w.sum(); L=a@w
