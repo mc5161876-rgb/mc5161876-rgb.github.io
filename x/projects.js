@@ -1,7 +1,8 @@
 const projects = {
   yuba: {
     title: 'Yuba Golf Club',
-    detail: 'I wanted to know how far I was from the green on a course I play in Northern California. That yardage book grew into a club app. You can plan a layup, keep score for your foursome and finish the round even if you lose signal.',
+    clips: [['3D flyover','../x/media/yuba.mp4','yuba','0:18']],
+    detail: 'I used LiDAR elevation data and tree heights to model the fourth hole at Peach Tree. This flight follows the 440-yard par 4 from the black tees to the green. The app screens show how I use GPS to plan a shot and keep score.',
     shots: [['hole4','Planning a two-shot route on hole 4'],['hole7','Front, middle and back of the green on hole 7'],['hole18','Approach to the 18th green'],['score','Group scorecard with sample players'],['setup','Six ways to score a round']]
   },
   stockyard: {
@@ -11,37 +12,32 @@ const projects = {
     action: ['View releases','https://github.com/mc5161876-rgb/Stockyard-releases/releases/latest']
   },
   'fox-two': {
-    group:'games', title:'Fox Two', summary:'Jet dogfights over mountain fjords.',
-    detail:'Pick one of five jets and fly against friends or AI pilots. Get a missile lock, drop flares and use the mountains for cover.',
-    shots:[['fox-two','Fighter jet banking over a fjord']],
+    group:'games', title:'Fox Two', summary:'Fly one of five fighter jets through the fjords. Dogfight friends or take on AI pilots.',
+    platform:'Desktop browser', clips:[['Gameplay','../games/video/fox-two.mp4','flight','0:18']],
+    detail:'A solo dogfight over the fjords, switching from chase camera to cockpit. Choose Play alone, pick a jet and hit Fly. Use the mouse to steer, W to accelerate and X to drop flares.',
+    shots:[['fox-two','Fighter jet banking over a fjord'],['flight','Jet chase over the mountains']],
     action:['Play Fox Two','../fox-two/']
   },
   stillwave: {
-    group:'games', title:'Stillwave', summary:'A first-person surf race against your ghost.',
+    group:'games', title:'Stillwave', summary:'Surf through a dragon’s jaws and race your ghost into a black hole.',
+    platform:'Phone or desktop', clips:[['Trailer','../games/video/maw.mp4','maw','0:50'],['Gameplay','../games/video/stillwave.mp4','stillwave','0:34']],
     detail:'The trick is to carry speed from one ramp to the next. On Maw, the route takes you past a dragon and into a black hole. Race your best run in the browser.',
     shots:[['stillwave','The dragon on Maw'],['stillwave-space','Approaching the black hole']],
     action:['Play Stillwave','../stillwave/?map=maw']
   },
-  breakline: {
-    group:'games', title:'Breakline', summary:'A first-person arena shooter with 15 maps.',
-    detail:'I made Breakline for quick matches with friends. Pick a kit, practice against bots or play modes like Gun Game and Capture the Flag. The desktop builds are available on GitHub.',
-    shots:[['breakline','A firefight in Breakline'],['breakline-fps','First-person view in Mercato']],
-    action:['View downloads','https://github.com/mc5161876-rgb/breakline/releases/latest']
-  },
   afterlight: {
-    group:'games', title:'Afterlight', summary:'Fly a moth-shaped ship on an alien planet.',
-    detail:'In this flight prototype, you send pulses of light across the landscape to wake twelve creatures. Each one adds a voice to the music.',
+    group:'games', title:'Afterlight', summary:'Wake twelve creatures with pulses of light from a moth-shaped ship.',
+    platform:'Desktop browser', clips:[['Gameplay','../games/video/afterlight.mp4','afterlight','0:22']],
+    action:['Play Afterlight','../games/afterlight/'],
+    detail:'Each creature you wake adds a voice to the music. Hold W to fly, steer with the mouse and click to send out light. Shift boosts and Space lifts the ship.',
     shots:[['afterlight','Flying beneath a ringed planet'],['beam','Following a beam of light']]
   },
-  'puffin-post': {
-    group:'games', title:'Puffin Post', summary:'A one-button delivery run along the coast.',
-    detail:'Tap to flap, slip between sea cliffs and catch the letters. I built the whole game in a single HTML file so it can run offline.',
-    shots:[['puffin-flight','Flying between cliffs'],['puffin-post','Puffin Post title screen']]
-  },
-  'pond-dash': {
-    group:'games', title:'Pond Dash', summary:'Dodge traffic and hop across moving logs.',
-    detail:'A little pixel-art crossing game. The road tests your timing, then the river makes you ride the logs sideways to line up the next jump.',
-    shots:[['pond-dash','Crossing the highway'],['pond-leap','The river crossing']]
+  breakline: {
+    group:'games', title:'Breakline', summary:'A first-person arena shooter with 15 maps and solo bot practice.',
+    platform:'Desktop download', clips:[['Gameplay','../games/video/breakline.mp4','breakline-fps','0:18']],
+    detail:'A first-person replay of 4v4 bot matches across six arenas. Download the desktop build for solo practice or a match with friends.',
+    shots:[['breakline','A firefight in Breakline'],['breakline-fps','First-person view in Mercato']],
+    action:['Download Breakline','https://github.com/mc5161876-rgb/breakline/releases/latest']
   },
   tickerscope: {
     group:'more', title:'TickerScope', summary:'Company financials with plain-English explanations beside the numbers.',
@@ -49,30 +45,88 @@ const projects = {
     shots:[['../assets/tickerscope-segments.jpg','Revenue and other charts for Amazon'],['explainer','A definition of forward P/E']],
     action:['View source','https://github.com/mc5161876-rgb/tickerscope']
   },
-  reports: {
-    group:'more', title:'Jobsite reports', summary:'An AI workflow that turns handwritten field notes into a daily report.',
-    detail:'After a day on site, I gave an AI agent my notes and photos. I checked the draft against the originals before signing. In the sample, a missing detail changes the length of a rain delay.',
-    shots:[['../assets/report.webp','Illustration of a notebook, hard hat and plans']],
-    action:['Try the sample','../#daily-reports']
-  }
 };
 
 const $ = selector => document.querySelector(selector);
-const file = name => name.startsWith('../') ? name : 'media/' + name + '.webp';
-const arrow = '<svg aria-hidden="true"><use href="#out"/></svg>';
-for (const [key, project] of Object.entries(projects)) {
-  if (!project.group) continue;
-  const card = document.createElement('a');
-  card.setAttribute('aria-haspopup','dialog');
-  card.href = '#' + key;
-  card.className = 'card';
-  card.innerHTML = '<div class="artwork"><img loading="lazy" alt=""></div><div class="copy"><h2></h2><p></p></div>';
-  card.querySelector('img').src = file(project.shots[0][0]);
-  card.querySelector('h2').textContent = project.title;
-  card.querySelector('h2').insertAdjacentHTML('beforeend',arrow);
-  card.querySelector('p').textContent = project.summary;
-  $('#' + project.group + ' .cards').append(card);
+const file = name => name.startsWith('../') ? name : '../x/media/' + name + '.webp';
+const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
+const modal = $('dialog');
+const action = $('.details a');
+const player = $('.stage video');
+const library = document.body.classList.contains('library');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let current, slide, preview, previewVisible = false, paused = false;
+
+function gameCard(key, game) {
+  const featured = key === 'fox-two';
+  const download = key === 'breakline';
+  const [label, url, poster, duration] = game.clips[0];
+  const card = document.createElement('article');
+  card.className = 'card game' + (featured ? ' spotlight' : '');
+  const cover = featured
+    ? '<video loop muted playsinline preload="none" poster="' + file(poster) + '" src="' + url + '"></video>'
+    : '<img alt="" loading="lazy" src="' + file(poster) + '">';
+  card.innerHTML = `
+    <a class="artwork" aria-haspopup="dialog" href="#${key}" aria-label="Watch ${game.title} ${label.toLowerCase()}">
+      ${cover}
+      <span class="watch">${icon('watch')}${label}<span>${duration}</span></span>
+    </a>
+    <div class="copy">
+      ${featured ? '<div class="feature-label">'+icon('gamepad')+'Featured game</div>' : ''}
+      <h2><a href="#${key}" aria-haspopup="dialog">${game.title}</a></h2>
+      <p>${game.summary}</p>
+      <div class="launch">
+        <a class="pill" target="_blank" rel="noopener" href="${game.action[1]}" aria-label="${game.action[0]}">${icon(download?'download':'watch')}${download?'Download':featured?'Play Fox Two':'Play'}</a>
+        <span>${game.platform}</span>
+      </div>
+    </div>`;
+  if (featured) {
+    preview = card.querySelector('video');
+    const toggle = document.createElement('button');
+    toggle.className = 'toggle';
+    function status() {
+      toggle.setAttribute('aria-label', preview.paused ? 'Play preview' : 'Pause preview');
+      toggle.innerHTML = icon(preview.paused ? 'watch' : 'pause');
+    }
+    toggle.addEventListener('click', () => {
+      paused = !preview.paused;
+      if (paused) preview.pause();
+      else preview.play().catch(() => card.querySelector('.artwork').click());
+    });
+    preview.onplay = preview.onpause = status;
+    status();
+    card.querySelector('.artwork').after(toggle);
+  }
+  return card;
 }
+
+for (const [key, project] of Object.entries(projects)) {
+  if (project.group === 'games') {
+    $('#games .cards').append(gameCard(key, project));
+  } else if (project.group === 'more' && !library) {
+    const card = document.createElement('a');
+    card.setAttribute('aria-haspopup','dialog');
+    card.href = '#' + key;
+    card.className = 'card';
+    card.innerHTML = '<div class="artwork"><img loading="lazy" alt=""></div><div class="copy"><h2></h2><p></p></div>';
+    card.querySelector('img').src = file(project.shots[0][0]);
+    card.querySelector('h2').textContent = project.title;
+    card.querySelector('h2').insertAdjacentHTML('beforeend',icon('out'));
+    card.querySelector('p').textContent = project.summary;
+    $('#more .cards').append(card);
+  }
+}
+
+function syncPreview() {
+  if (!previewVisible || modal.open || document.hidden || paused) preview.pause();
+  else if (!reduced.matches && !navigator.connection?.saveData) preview.play().catch(() => {});
+}
+new IntersectionObserver(([entry]) => {
+  previewVisible = entry.intersectionRatio >= .35;
+  syncPreview();
+}, {threshold:[0,.35]}).observe(preview);
+document.addEventListener('visibilitychange', syncPreview);
+reduced.addEventListener('change', () => { if (reduced.matches) preview.pause(); else syncPreview() });
 
 function select(group, apply) {
   const buttons = document.querySelectorAll('[data-' + group + ']');
@@ -81,16 +135,9 @@ function select(group, apply) {
     apply(button.dataset[group]);
   }));
 }
-select('filter', filter => {
-  document.querySelectorAll('.apps').forEach(section => section.hidden = filter === 'games');
-  $('#games').hidden = filter === 'apps';
-  $('#work').classList.toggle('games-only',filter === 'games');
-});
+select('filter', filter => { $('#games').hidden = filter === 'apps' });
 select('layout', layout => $('#work').classList.toggle('compact', layout === 'list'));
 
-const modal = $('dialog');
-const action = $('.details a');
-let current, slide;
 function showSlide(n) {
   const {shots} = current;
   slide = (n + shots.length) % shots.length;
@@ -100,38 +147,76 @@ function showSlide(n) {
   $('#full img').alt = description;
   $('.pager span').textContent = (slide+1) + ' / ' + shots.length;
 }
+function unload() {
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+}
+function showMedia(index) {
+  const clip = current.clips?.[index];
+  [...$('.choices').children].forEach((button,i) => button.setAttribute('aria-pressed',String(i===index)));
+  player.hidden = !clip;
+  $('#full').hidden = Boolean(clip);
+  $('.pager').hidden = Boolean(clip) || current.shots.length < 2;
+  $('.stage').classList.toggle('portrait',!clip && current === projects.yuba);
+  if (clip) {
+    player.setAttribute('aria-label',current.title + ' ' + clip[0]);
+    player.poster = file(clip[2]);
+    player.src = clip[1];
+    player.play().catch(() => {}); // Manual controls remain available if autoplay is blocked.
+  } else {
+    unload();
+    showSlide(0);
+  }
+}
 function syncProject() {
   const key = location.hash.slice(1);
-  if (!Object.hasOwn(projects, key)) {
-    if (modal.open) modal.close();
+  if (!Object.hasOwn(projects,key) || (library && projects[key].group !== 'games')) {
+    if (modal.open) {
+      unload();
+      modal.close();
+      syncPreview();
+    }
     return;
   }
   current = projects[key];
   $('#project-title').textContent = current.title;
-  $('.stage').classList.toggle('portrait',key === 'yuba');
   $('.details p').textContent = current.detail;
-  $('.pager').hidden = current.shots.length < 2;
   action.hidden = !current.action;
   if (current.action) {
     action.href = current.action[1];
     action.textContent = current.action[0];
-    action.insertAdjacentHTML('beforeend',arrow);
+    action.insertAdjacentHTML('beforeend',icon('out'));
   }
-  showSlide(0);
+  const choices = $('.choices');
+  choices.hidden = !current.clips;
+  choices.replaceChildren();
+  if (current.clips) {
+    const labels = current.clips.map(c => c[0]).concat(current === projects.yuba ? 'App screens' : 'Screenshots');
+    labels.forEach((label,index) => {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = () => showMedia(index);
+      choices.append(button);
+    });
+  }
+  preview.pause();
   modal.showModal();
   modal.scrollTop = 0;
+  player.muted = true;
+  showMedia(0);
 }
 function dismiss() {
   if (history.state?.project) history.back();
   else {
     history.replaceState(null,'',location.pathname + location.search);
-    modal.close();
+    syncProject();
   }
 }
-document.querySelectorAll('.card').forEach(card => card.addEventListener('click', event => {
+document.querySelectorAll('a[aria-haspopup="dialog"]').forEach(link => link.addEventListener('click', event => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  history.pushState({project:true},'',card.hash);
+  history.pushState({project:true},'',link.hash);
   syncProject();
 }));
 $('.close').onclick = dismiss;
@@ -144,6 +229,7 @@ modal.addEventListener('click',event => {
 $('.prev').onclick = () => showSlide(slide-1);
 $('.next').onclick = () => showSlide(slide+1);
 modal.addEventListener('keydown',event => {
+  if (!player.hidden) return;
   if (event.key === 'ArrowLeft') showSlide(slide-1);
   if (event.key === 'ArrowRight') showSlide(slide+1);
 });
@@ -152,11 +238,11 @@ syncProject();
 
 // Keep vertical scrolling and pinch zoom native when browsing on a phone.
 let start;
-const stage = $('.stage');
-stage.addEventListener('touchstart', e => {
+const gallery = $('#full');
+gallery.addEventListener('touchstart', e => {
   start = e.touches.length === 1 ? e.touches[0] : null;
 }, {passive:true});
-stage.addEventListener('touchend', e => {
+gallery.addEventListener('touchend', e => {
   if (!start || current.shots.length < 2) return;
   const dx = e.changedTouches[0].clientX - start.clientX;
   const dy = e.changedTouches[0].clientY - start.clientY;

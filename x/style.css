@@ -33,7 +33,7 @@ h1 span{color:var(--blue)}
 .location{color:var(--muted);gap:6px;font-size:15px}
 .toolbar{justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:24px}
 .filters{gap:36px}
-.filters button{height:56px;position:relative;gap:8px;color:var(--muted);font-size:16px;font-weight:575;letter-spacing:-.016em}
+.filters :is(button,a){height:56px;position:relative;gap:8px;color:var(--muted);font-size:16px;font-weight:575;letter-spacing:-.016em}
 .filters svg{width:20px;height:20px}
 .filters [aria-pressed=true]{font-weight:700}
 .filters [aria-pressed=true]:after{position:absolute;content:"";background:var(--blue);bottom:-1px;left:0;right:0;border-radius:10px;height:3px}
@@ -45,10 +45,6 @@ button[aria-pressed=true],button:hover{color:#fff}
 .card{display:block;background:#0b0c0e;border:1px solid #272c30;border-radius:17px;overflow:hidden;transition:border-color .22s}
 .artwork{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:2.08;border-bottom:1px solid #232729;background:#121618}
 .artwork>img{width:100%;height:100%;object-fit:cover}
-.yuba{background:#27392b url(../assets/yuba-clubhouse.jpg) center 60%/cover}
-.yuba:before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#0c140839,transparent 56%,#1025163b)}
-.device{position:absolute;left:33%;width:36%;top:10%;transform:rotate(10deg);border-radius:16% / 7.6%;padding:1.25%;background:linear-gradient(130deg,#808484,#000 10%,#1f2220 55%,#000);box-shadow:0 0 0 1px #181914,0 0 0 2px #afb0a8,0 0 0 3px #2224,1px 8px 23px #000b}
-.device img{border-radius:13% / 6%;width:100%;box-shadow:0 0 1px 1px #000}
 .stock{background:radial-gradient(ellipse at 50% 108%,#141e4f 10%,transparent 85%),linear-gradient(115deg,#142956,#2654ac 46%,#151f41)}
 .stock img{position:absolute;top:11%;left:6%;width:88%;height:auto;box-shadow:0 0 0 1px #abc5ff66,0 12px 26px #010717bc;border-radius:9px 9px 0 0}
 .copy{padding:21px 24px 24px}
@@ -64,7 +60,6 @@ button[aria-pressed=true],button:hover{color:#fff}
 #games .copy h2,#more .copy h2,.compact .copy h2{font-size:21px}
 #games .copy p,#more .copy p,.compact .copy p{font-size:15px;margin-top:5px}
 #games .copy svg,#more .copy svg{width:19px;height:19px}
-.games-only .group-title{display:none}
 #more .card,.compact .card{display:flex;align-items:center;padding:13px;gap:19px;border-radius:14px}
 #more .artwork,.compact .card .artwork{width:30%;aspect-ratio:1.38;flex-shrink:0;border-radius:8px;border:0}
 #more .copy,#work.compact .copy{padding:0 8px 0 0;flex:1}
@@ -78,8 +73,8 @@ footer svg{width:16px;height:16px}
 @media(hover:hover){
  .card:hover{border-color:#54616e}
  .card:hover .copy svg{color:#53b6fc;transform:translate(2px,-2px)}
- .artwork>img,.device{transition:scale .45s cubic-bezier(.2,.7,.25,1)}
- .card:hover .artwork>img,.card:hover .device{scale:1.035}
+ .artwork>img{transition:scale .45s cubic-bezier(.2,.7,.25,1)}
+ .card:hover .artwork>img{scale:1.035}
 }
 html:has(dialog[open]){overflow:hidden}
 dialog{color:inherit;width:min(880px,94vw);max-width:none;max-height:92vh;max-height:92dvh;border:1px solid #383d41;background:#0e1013;border-radius:20px;padding:0;overscroll-behavior:contain}
@@ -136,7 +131,7 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
  .art{width:93%;height:63%;top:auto;bottom:-6px;mask-image:linear-gradient(120deg,transparent 24%,#000b 51%,#000 72%),linear-gradient(0deg,#000 35%,transparent 100%);mask-composite:intersect}
  .toolbar{margin-bottom:18px}
  .filters{gap:21px}
- .filters button{height:50px;gap:6px;font-size:14px}
+ .filters :is(button,a){height:50px;gap:6px;font-size:14px}
  .filters svg{height:17px;width:17px}
  .layouts{gap:0}
  .layouts button{width:33px;height:34px}
@@ -151,7 +146,6 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
  #work.compact .card,#more .card{gap:13px;padding:10px}
  #work.compact .copy h2,#more .copy h2{font-size:18px}
  #work.compact .copy p,#more .copy p{font-size:13px;line-height:1.35}
- .compact .device{width:62%;left:22%}
  .compact .stock img{height:90%;width:145%;max-width:none;left:8%;object-position:30%}
  footer.wrap{margin-top:36px;padding:16px 0 28px}
  .modal-head,.details{padding:14px 18px}
@@ -162,6 +156,99 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
 @media(max-width:405px){.filters svg{display:none}.filters{gap:18px}.identity span{border:0;padding:0}.identity{gap:7px}.identity img{width:40px}}
 @media(max-width:358px){.identity span{display:none}.filters{gap:12px}.layouts button{width:30px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.stage{touch-action:pan-y pinch-zoom}
+#full{touch-action:pan-y pinch-zoom}
 @media(min-width:1600px){.art{mask-image:linear-gradient(to right,transparent,#000 27%,#000 76%,transparent)}}
 @media(pointer:coarse){.pager button,.close{height:42px;width:42px}}
+
+/* Game library and shared video galleries */
+.yuba img{object-position:center top}
+.game-link,.games-head,.games-head a,.portfolio,.watch,.launch,.feature-label,.choices{display:flex;align-items:center}
+.filters .game-link svg:last-child{height:15px;width:15px;margin-left:-3px}
+.game-link:hover,.games-head a:hover,.portfolio:hover,.game h2 a:hover{color:white}
+.library h1{font-size:clamp(38px,4vw,56px);margin:44px 0 30px}
+.portfolio{gap:4px;font-size:15px;color:#c6cbd0}
+.games-head{gap:18px;margin:40px 0 21px}
+.games-head .group-title{margin:0;flex:1}
+.games-head a{font-weight:560;color:#58b8ff;font-size:15px;gap:6px}
+.games-head a svg{width:16px}
+#more .cards{grid-template-columns:1fr}
+#more .card .artwork{width:158px;aspect-ratio:1.8}
+#more .copy p{max-width:none}
+.watch,.toggle{position:absolute;left:14px;bottom:14px;gap:7px;letter-spacing:-.015em;border-radius:22px;background:#02070cea;color:white;backdrop-filter:blur(7px);font-weight:600;font-size:13px;padding:8px 13px;line-height:1.25}
+.watch svg{width:13px;height:13px}
+.watch span{color:#c7ced4;font-size:12px;font-variant-numeric:tabular-nums;margin-left:2px}
+#games .game{display:flex;flex-direction:column;position:relative}
+.game .artwork{display:block;width:100%}
+.game .artwork:focus-visible{outline-offset:-4px}
+.game .artwork video{width:100%;height:100%;display:block;object-fit:cover}
+.game .copy{display:flex;flex:1;align-items:flex-start;flex-direction:column;min-width:0}
+.launch{padding-top:20px;margin-top:auto;gap:14px;width:100%}
+.launch span{color:var(--muted);font-size:13px}
+#games .launch svg{width:15px;height:15px;color:inherit;transform:none}
+.launch .pill{padding:0 16px;min-height:37px}
+.game:not(.spotlight) .pill{border:1px solid #41484f;background:#15191e;color:#f4f7fa}
+.game:not(.spotlight) .pill:hover{background:#262c32}
+#games .game.spotlight{grid-column:1/-1;flex-direction:row;background:linear-gradient(115deg,#0b0e12,#0b1723 71%,#11151b)}
+#games .spotlight .artwork{width:62%;border:0}
+#games .spotlight .copy{padding:clamp(22px,3vw,42px);justify-content:center}
+#games .spotlight h2{font-size:clamp(39px,4.3vw,64px);letter-spacing:-.042em;line-height:1.05;font-weight:675}
+#games .spotlight p{font-size:clamp(15px,1.3vw,18px);line-height:1.42;margin:15px 0;color:#c6cdd3}
+.feature-label{color:#62bdff;font-size:14px;font-weight:600;gap:8px;margin:0 0 16px}
+#games .feature-label svg{width:21px;height:21px;color:inherit;transform:none}
+.spotlight .launch{margin-top:0;padding-top:12px;flex-wrap:wrap}
+.spotlight .pill{min-height:43px;font-size:15px;padding:0 20px}
+.toggle{left:auto;right:calc(38% + 14px);padding:0;justify-content:center;width:36px;height:36px}
+.game .artwork:hover .watch,.card:hover .yuba .watch,.toggle:hover{background:#143853}
+.stage video{display:block;max-height:55vh;max-height:55dvh;width:100%;aspect-ratio:16/9;background:#000}
+.choices{padding:0 26px;gap:24px;border-bottom:1px solid var(--line)}
+.choices button{font-size:15px;min-height:44px;color:var(--muted);border-bottom:3px solid transparent;font-weight:570}
+.choices [aria-pressed=true]{color:white;border-color:var(--blue)}
+.choices button:hover{color:white}
+#work.compact .game{flex-direction:row;background:#0b0c0e}
+#work.compact #games .game .copy{padding:4px 0}
+#work.compact #games .game h2{font-size:21px}
+#work.compact #games .game p{margin:6px 0 0;font-size:15px;color:var(--muted)}
+#work.compact .launch{padding-top:8px}
+#work.compact .feature-label,#work.compact .toggle,#work.compact .watch{display:none}
+@media(max-width:1000px){
+ #games .spotlight .artwork{width:57%}
+ .toggle{right:calc(43% + 14px)}
+ .launch{gap:10px;flex-wrap:wrap}
+ .launch .pill{padding:0 13px}
+ #games .spotlight .copy{padding:22px}
+ #games .spotlight p{margin:10px 0}
+ .feature-label{margin-bottom:10px}
+ .launch span{font-size:12px}
+}
+@media(max-width:760px){
+ #games .game.spotlight{flex-direction:column}
+ #games .spotlight .artwork{width:100%}
+ .toggle{top:14px;right:14px;bottom:auto}
+ #games .spotlight .copy{padding:20px}
+ #games .spotlight h2{font-size:34px}
+ .feature-label{font-size:13px}
+ #games .spotlight .launch{padding-top:6px}
+ #work.compact #games .game{flex-direction:row}
+ #work.compact .launch .pill{min-height:33px}
+ .library .identity span{display:none}
+ .library h1{margin:26px 0 22px}
+}
+@media(max-width:620px){
+ #more .card .artwork{width:29%;aspect-ratio:1.15}
+ .games-head{margin:30px 0 17px}
+ .games-head .group-title{font-size:23px}
+ .games-head a{font-size:14px}
+ .watch{bottom:11px;left:11px}
+ .toggle{top:10px;right:10px}
+ .launch{padding-top:15px;gap:14px}
+ .launch span{font-size:13px}
+ .choices{gap:18px;padding:0 16px}
+ .choices button{font-size:14px}
+ #work.compact .launch{gap:8px}
+ #work.compact .launch span{font-size:11px}
+ #work.compact #games .game h2{font-size:18px}
+ #work.compact #games .game p{font-size:13px}
+ #work.compact .launch .pill{font-size:12px;padding:0 10px}
+}
+@media(max-width:420px){.filters .game-link svg{display:none}.filters{gap:16px}}
+@media(max-width:360px){.filters{gap:10px}.filters :is(button,a){font-size:13px}.choices{gap:14px}.choices button{font-size:13px}}

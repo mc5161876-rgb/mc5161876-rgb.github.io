@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="../../x/mark.svg"><title>Afterlight</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#e9eeee;overflow:hidden;font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.over{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 9vh 8vw;transition:opacity .9s;background:linear-gradient(0deg,#02060acc,transparent 60%)}.off{opacity:0;pointer-events:none}
+h1{font-weight:300;font-size:clamp(46px,7.4vw,112px);letter-spacing:-.02em;line-height:1;margin:0 0 .28em -.05em}
+.over p{margin:0 0 26px;color:#c3cdcf;max-width:36ch}
+button{font:inherit;font-size:19px;color:#fff;background:none;border:0;padding:8px 0;margin-right:34px;cursor:pointer;border-bottom:1px solid #ffffff8c}button:hover{border-color:#fff;border-bottom-width:2px;padding-bottom:7px}button:focus-visible{outline:2px solid #fff;outline-offset:6px}button:disabled{opacity:.5;cursor:default}
+.set{display:flex;gap:34px;margin-top:30px;color:#c3cdcf;font-size:15px;align-items:center;flex-wrap:wrap}.set label{display:flex;gap:12px;align-items:center}select{font:inherit;color:#fff;background:#0b1216;border:1px solid #ffffff8c;border-radius:5px;padding:3px 8px}select:focus-visible{outline:2px solid #fff;outline-offset:3px}input[type=range]{width:130px;accent-color:#e9eeee}
+.keys{color:#c3cdcf;font-size:15px;margin-top:14px}.keys b{color:#fff;font-weight:600;margin-left:16px}.keys b:first-child{margin-left:0}
+#hint{position:fixed;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s;text-shadow:0 1px 14px #000,0 0 3px #000a}#hint{bottom:15vh;font-size:17px}#hint b{font-weight:600;border:1px solid #fff9;border-radius:5px;padding:2px 9px;margin:0 5px}
+#key{position:fixed;left:50%;bottom:8vh;transform:translateX(-50%);min-width:34px;height:34px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:1px solid #fffb;border-radius:8px;font-size:17px;font-weight:600;background:#0006;opacity:0;transition:opacity .5s;pointer-events:none}
+#key.mouse{min-width:26px;width:26px;height:38px;padding:0;border-radius:13px}#key.mouse::before{content:'';position:absolute;left:0;top:0;width:12px;height:15px;border-radius:12px 0 0 0;background:#fff}
+.show{opacity:1!important}
+#big{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 3.5s;text-shadow:0 0 60px #000a}#big h1{margin:0}
+#say{position:fixed;left:0;right:0;bottom:19vh;text-align:center;font-size:clamp(20px,1.9vw,30px);font-weight:400;pointer-events:none;opacity:0;transition:opacity .7s;text-shadow:0 1px 18px #000,0 0 5px #000c}
+#dots{position:fixed;left:0;right:0;bottom:15.5vh;display:flex;gap:11px;justify-content:center;pointer-events:none;opacity:0;transition:opacity .7s}#dots i{width:11px;height:11px;border-radius:50%;border:1.5px solid #fffc;background:#0005}#dots i.lit{background:#fff;box-shadow:0 0 12px #fff}
+#mark{position:fixed;width:30px;height:30px;margin:-15px;opacity:0;pointer-events:none;filter:drop-shadow(0 0 5px #000)}#mark:not([class=""]){opacity:1}#mark:is(.left,.right,.up,.down)::before{content:'';position:absolute;inset:4px;border:solid #fff;border-width:4px 4px 0 0;transform:rotate(45deg)}#mark.left{rotate:180deg}#mark.up{rotate:-90deg}#mark.down{rotate:90deg}#mark:is(.left,.right,.up,.down){animation:nudge 1.1s ease-in-out infinite alternate}@keyframes nudge{to{scale:1.35}}
+#mark.mouse{width:30px;height:44px;margin:-22px -15px;border:2px solid #fff;border-radius:15px;background:#0007;animation:nudge .6s ease-in-out infinite alternate}#mark.mouse::before{content:'';position:absolute;left:0;top:0;width:13px;height:18px;border-radius:13px 0 0 0;background:#fff}
+body:has(#menu:not(.off)) :is(#hint,#key,#say,#dots,#mark){opacity:0!important;transition-duration:.2s}
+</style></head><body><canvas id="c"></canvas>
+<div id="key"></div><div id="say"></div><div id="dots"></div><div id="mark" class=""></div><div id="hint"></div><div id="big"><h1>Afterlight</h1></div>
+<div id="menu" class="over"><h1>Afterlight</h1><p id="lead">Twelve things are asleep on this planet. Fly to the beam of light, click to wake what is there, and see what comes when all twelve are awake.</p><div><button id="go" disabled>Loading</button></div>
+<div class="set"><label>Look speed <input id="sens" type="range" min="0.2" max="3" step="0.05" value="1"></label><label>Volume <input id="vol" type="range" min="0" max="1" step="0.02" value="0.8"></label><label>Graphics <select id="gfx"><option value="auto">Auto</option><option value="sharp">Sharp</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label></div>
+<div class="keys"><b>Mouse</b> steer <b>W</b> fly <b>Shift</b> fast <b>Space</b> up <b>C</b> down <b>Click</b> light <b>Esc</b> pause</div></div>
+<script type="module" src="sky.js"></script></body></html>
