@@ -92,6 +92,8 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
 .details{padding:18px 26px 26px;display:flex;align-items:center;gap:24px}
 .details p{line-height:1.55;color:#c3cad0;max-width:72ch}
 .details a{flex-shrink:0}
+.credit{display:block;margin-top:12px;color:var(--muted);font-size:14px}
+.credit strong{font-weight:600;color:#e1e6ea}
 @media(min-width:1600px){.art{right:-22%}}
 @media(max-width:990px){
  .wrap{width:91%}

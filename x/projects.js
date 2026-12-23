@@ -1,24 +1,28 @@
 const projects = {
   yuba: {
+    model: 'Astra 6',
     title: 'Yuba Golf Club',
     clips: [['3D flyover','../x/media/yuba.mp4','yuba','0:18']],
     detail: 'I used LiDAR elevation data and tree heights to model the fourth hole at Peach Tree. This flight follows the 440-yard par 4 from the black tees to the green. The app screens show how I use GPS to plan a shot and keep score.',
     shots: [['hole4','Planning a two-shot route on hole 4'],['hole7','Front, middle and back of the green on hole 7'],['hole18','Approach to the 18th green'],['score','Group scorecard with sample players'],['setup','Six ways to score a round']]
   },
   stockyard: {
+    model: 'Opus 5.5',
     title: 'Stockyard',
     detail: 'I built Stockyard so I could write my own indicators and save the ones I use together. Bar replay lets me step through an old chart one candle at a time. These screenshots use sample prices.',
     shots: [['stock-full','Desktop chart with a watchlist'],['stock-cover','Candlesticks with two moving averages']],
     action: ['View releases','https://github.com/mc5161876-rgb/Stockyard-releases/releases/latest']
   },
   'fox-two': {
+    model: 'Opus 5.6',
     group:'games', title:'Fox Two', summary:'Fly one of five fighter jets through the fjords. Dogfight friends or take on AI pilots.',
-    platform:'Desktop browser', clips:[['Gameplay','../games/video/fox-two.mp4','flight','0:18']],
-    detail:'A solo dogfight over the fjords, switching from chase camera to cockpit. Choose Play alone, pick a jet and hit Fly. Use the mouse to steer, W to accelerate and X to drop flares.',
-    shots:[['fox-two','Fighter jet banking over a fjord'],['flight','Jet chase over the mountains']],
+    platform:'Desktop browser', clips:[['Gameplay','../games/video/fox-two.mp4?v=2','flares','0:25']],
+    detail:'Two solo shootdowns, one with the cannon and one with a missile. At 0:12 the F-22 drops flares, climbs, then rolls into a dive and pulls up just above the water. Steer with the mouse, hold W to accelerate and press X for flares.',
+    shots:[['flares','F-22 releasing flares over the fjord'],['shootdown','Missile hit on an enemy jet'],['dive','Rolling into a dive toward the water'],['fox-two','Fighter jet banking over a fjord']],
     action:['Play Fox Two','../fox-two/']
   },
   stillwave: {
+    model: 'Opus 5.6',
     group:'games', title:'Stillwave', summary:'Surf through a dragon’s jaws and race your ghost into a black hole.',
     platform:'Phone or desktop', clips:[['Trailer','../games/video/maw.mp4','maw','0:50'],['Gameplay','../games/video/stillwave.mp4','stillwave','0:34']],
     detail:'The trick is to carry speed from one ramp to the next. On Maw, the route takes you past a dragon and into a black hole. Race your best run in the browser.',
@@ -26,6 +30,7 @@ const projects = {
     action:['Play Stillwave','../stillwave/?map=maw']
   },
   afterlight: {
+    model: 'Opus 5.6',
     group:'games', title:'Afterlight', summary:'Wake twelve creatures with pulses of light from a moth-shaped ship.',
     platform:'Desktop browser', clips:[['Gameplay','../games/video/afterlight.mp4','afterlight','0:22']],
     action:['Play Afterlight','../games/afterlight/'],
@@ -33,10 +38,18 @@ const projects = {
     shots:[['afterlight','Flying beneath a ringed planet'],['beam','Following a beam of light']]
   },
   breakline: {
+    model: 'Astra 6.3',
     group:'games', title:'Breakline', summary:'A first-person arena shooter with 15 maps and solo bot practice.',
-    platform:'Desktop download', clips:[['Gameplay','../games/video/breakline.mp4','breakline-fps','0:18']],
-    detail:'A first-person replay of 4v4 bot matches across six arenas. Download the desktop build for solo practice or a match with friends.',
-    shots:[['breakline','A firefight in Breakline'],['breakline-fps','First-person view in Mercato']],
+    platform:'Desktop download', clips:[['Gameplay','../games/video/breakline.mp4?v=2','void-bloom','0:32']],
+    detail:'See Void Bloom, Riptide and Sunvault II in three bot matches, with a closer look at the Undertow blades, Karambit and Shear between rounds.',
+    shots:[
+      ['void-bloom','Void Bloom on the Ember at sunset'],
+      ['undertow','Inspecting the paired Undertow blades in Mercato'],
+      ['riptide','Riptide on the Delta in Highline'],
+      ['karambit','Karambit against the sunset on Solstice'],
+      ['spillway','Facing a bot on Spillway with Sunvault II equipped'],
+      ['shear','Shear blades in front of the Christmas tree']
+    ],
     action:['Download Breakline','https://github.com/mc5161876-rgb/breakline/releases/latest']
   },
   tickerscope: {
@@ -182,6 +195,8 @@ function syncProject() {
   current = projects[key];
   $('#project-title').textContent = current.title;
   $('.details p').textContent = current.detail;
+  $('.credit').hidden = !current.model;
+  $('.credit strong').textContent = current.model ?? '';
   action.hidden = !current.action;
   if (current.action) {
     action.href = current.action[1];
