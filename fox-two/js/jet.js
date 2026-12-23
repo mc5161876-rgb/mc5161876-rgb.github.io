@@ -36,8 +36,8 @@ async function read(name) { // undo the byte-plane delta packing written by the 
   { let x = 0, k = 0, s = V(0, 0, 0), id = 0; for (const [mat, , , i0, c] of I.groups) if (mat === 'paint') { for (let i = i0; i < i0 + c; i++) x = Math.max(x, p[ix[i] * 3]); for (let i = i0; i < i0 + c; i++) { const j = ix[i] * 3; if (p[j] > x - .06) { s.x += p[j]; s.y += p[j + 1]; s.z = Math.max(s.z, p[j + 2]); id = e[ix[i] * 4 + 1]; k++; } } } I.tip = V(s.x / k, s.y / k, s.z - .1); I.tipPart = id; }
   return { info: I, geo, tex };
 }
-let tPanel, tShark;
-export async function loadJets(types) { await Promise.all(types.map(async t => { MODELS[t] ||= await read(t); })); tPanel ||= panels(); tShark ||= shark(); }
+let tPanel, tShark, tFlag;
+export async function loadJets(types) { await Promise.all(types.map(async t => { MODELS[t] ||= await read(t); })); tPanel ||= panels(); tShark ||= shark(); tFlag ||= flag(); }
 
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 function panels() { // tiling sheet of riveted panels, 5.12 m across. r: seams, g: rivets and fasteners, b: panel tone, a: grime
@@ -58,6 +58,12 @@ function shark() { // the A-10's nose art, projected from the side: 3.6 m by 1.8
   x.beginPath(); for (let i = 0; i <= 40; i++) x.lineTo(X(i / 40), up(i / 40)); for (let i = 40; i >= 0; i--) x.lineTo(X(i / 40), lo(i / 40)); x.closePath(); x.fillStyle = '#5a0d0a'; x.fill(); x.lineWidth = 16; x.strokeStyle = '#0b0c0d'; x.stroke(); x.save(); x.clip();
   x.fillStyle = '#e6e4da'; for (const [f, s, n] of [[up, 1, 11], [lo, -1, 12]]) for (let i = 0; i < n; i++) { const a = (i + .1) / n, b = (i + .95) / n, m = (a + b) / 2; x.beginPath(); x.moveTo(X(a), f(a) - s * 8); x.lineTo(X(b), f(b) - s * 8); x.lineTo(X(m), f(m) + s * (46 - 22 * Math.abs(m - .45))); x.fill(); } x.restore();
   x.fillStyle = '#0b0c0d'; x.beginPath(); x.ellipse(430, 96, 62, 30, .16, 0, 7); x.fill(); x.fillStyle = '#e6e4da'; x.beginPath(); x.ellipse(432, 98, 46, 20, .16, 0, 7); x.fill(); x.fillStyle = '#0b0c0d'; x.beginPath(); x.arc(420, 98, 15, 0, 7); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function flag() { // the American flag on the F-14's tail fins, in its official proportions, on a see-through edge so it stays smooth from far away
+  const c = document.createElement('canvas'), W = 1216, H = 640, m = 8; c.width = W + 2 * m; c.height = H + 2 * m; const x = c.getContext('2d'); x.translate(m, m);
+  for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#eceae4' : '#b3202f'; x.fillRect(0, i * H / 13, W, H / 13 + (i < 12)); } const w = W * .4, h = H * 7 / 13; x.fillStyle = '#23386f'; x.fillRect(0, 0, w, h); x.fillStyle = '#eceae4';
+  for (let r = 0; r < 9; r++) for (let k = r % 2; k < 11; k += 2) { const a = w * (k + 1) / 12, b = h * (r + 1) / 10; x.beginPath(); for (let i = 0; i < 10; i++) { const q = H * .0308 * (i % 2 ? .382 : 1), t = i * Math.PI / 5; x.lineTo(a + Math.sin(t) * q, b - Math.cos(t) * q); } x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -84,7 +90,10 @@ const PAINT = /* glsl */`
   float det=clamp(at.r*2.,.12,1.7); float mark=smoothstep(.18,.5,abs(at.r-.5)); col*=mix(1.,det,.92);
   col*=1.+(pn.b-.5)*.30*(1.-mark);                                                   // every panel weathers a little differently
 #ifdef SHARK
-  { vec2 u=vec2((P.z+8.75)/3.6,.5+(P.y+.28)/1.8); if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&abs(n0.y)<.93){ vec4 s=texture2D(tShark,u); col=mix(col,s.rgb,s.a*.93); } }
+  { vec2 u=vec2((P.z+8.75)/3.6,.5+(P.y+.28)/1.8); if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.&&abs(n0.y)<.93){ vec4 s=texture2D(tArt,u); col=mix(col,s.rgb,s.a*.93); } }
+#endif
+#ifdef FLAG
+  { vec2 u=vec2((P.z-7.03)/1.44,(P.y-1.14)/.766); vec4 s=texture2D(tArt,u); if(ax>1.2&&n0.x*P.x>0.&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.) col=mix(col,s.rgb,s.a*.95); } // stars towards the nose on both outer sides
 #endif
   float fin=smoothstep(uBox.y-.50,uBox.y-.49,P.y)*(1.-smoothstep(uBox.y-.24,uBox.y-.23,P.y)), tip=smoothstep(uBox.x-.62,uBox.x-.61,ax)*(1.-smoothstep(uBox.x-.40,uBox.x-.39,ax))*step(-.4,-abs(P.y-.0)+1.2); col=mix(col,uTeam*mix(.55,.80,n3.r),max(fin,tip)*.9);
   float ao=vAO, crease=1.-ao, seam=pn.r*fine, riv=pn.g*fine;
@@ -106,7 +115,7 @@ const GLOW = /* glsl */`
   vec3 P=vO, n0=normalize(vN0); float ao=1., rough=.8, met=.1, bh=0.; diffuseColor.rgb=vec3(.05); vec4 e=uExit[0]; if(distance(P.xy,uExit[1].xy)<distance(P.xy,e.xy)) e=uExit[1]; float r=length(P.xy-e.xy)/e.w;
   float fl=.85+.15*sin(uTime*97.+r*9.); totalEmissiveRadiance+=vec3(1.,.42,.12)*(uFire.x*16.*fl+uFire.y*.75)*mix(1.25,.55,smoothstep(.1,1.,r))+vec3(.2,.3,1.)*uFire.x*5.;`;
 const SOLID = c => /* glsl */`vec3 P=vO, n0=normalize(vN0); float ao=vAO, rough=${c[1]}, met=${c[2]}, bh=0.; diffuseColor.rgb=vec3(${c[0]})*mix(.4,1.,ao);`;
-const PARS = /* glsl */`varying vec3 vO,vN0,vW; varying float vAO; varying vec2 vUv0; uniform sampler2D tAtlas,tPanel,tDetail,tShark; uniform vec3 uC0,uC1,uC2,uTeam,uBox; uniform vec4 uExit[2]; uniform vec2 uFire; uniform float uRough,uMetal,uGrime,uVis,uHotK,uCut;
+const PARS = /* glsl */`varying vec3 vO,vN0,vW; varying float vAO; varying vec2 vUv0; uniform sampler2D tAtlas,tPanel,tDetail,tArt; uniform vec3 uC0,uC1,uC2,uTeam,uBox; uniform vec4 uExit[2]; uniform vec2 uFire; uniform float uRough,uMetal,uGrime,uVis,uHotK,uCut;
 vec3 bump(vec3 p,vec3 N,float h){ vec3 sx=dFdx(p), sy=dFdy(p); vec3 a=cross(sy,N), b=cross(N,sx); float d=dot(sx,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); vec3 v=max(abs(d),1e-12)*N-g; float l=dot(v,v); return l>1e-30?v/sqrt(l):N; }`;
 
 function inject(m, body, u, defs, nozAt) {
@@ -139,10 +148,10 @@ let seat, pylon;
 const pylonG = () => { const h = new THREE.Shape([[0, -1.05], [.055, -.8], [.065, .4], [.02, .95], [-.02, .95], [-.065, .4], [-.055, -.8]].map(a => new THREE.Vector2(...a))), g = new THREE.ExtrudeGeometry(h, { depth: 1, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, .5, 0), n = g.attributes.position.count, c = new Float32Array(n * 3).fill(.12); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 export function makeJet(team = '#c8452f', fxScene = null, type = 'raptor') {
   const M = MODELS[type] || Object.values(MODELS)[0], I = M.info, L = LOOK[I.name], g = new THREE.Group(), ni = I.parts.findIndex(p => p.name.startsWith('noz')), nozAt = ni < 0 ? 99 : ni, exits = I.exits.length > 1 ? I.exits : [I.exits[0], I.exits[0]];
-  const parts = [...Array(12)].map(() => new THREE.Matrix4()), u = { ...pick('uTime', 'uSun', 'uSunCol', 'uCam', 'tSky', 'tWeather', 'tDetail'), uParts: { value: parts }, uNoz: { value: [0, 1].map(i => new THREE.Vector4(...(I.noz[i] ? [I.noz[i][0], I.noz[i][1], I.noz[i][2], I.noz[i][4]] : [0, 0, 0, 1]))) }, uOpen: { value: new THREE.Vector2() }, tAtlas: { value: M.tex }, tPanel: { value: tPanel }, tShark: { value: tShark },
+  const parts = [...Array(12)].map(() => new THREE.Matrix4()), u = { ...pick('uTime', 'uSun', 'uSunCol', 'uCam', 'tSky', 'tWeather', 'tDetail'), uParts: { value: parts }, uNoz: { value: [0, 1].map(i => new THREE.Vector4(...(I.noz[i] ? [I.noz[i][0], I.noz[i][1], I.noz[i][2], I.noz[i][4]] : [0, 0, 0, 1]))) }, uOpen: { value: new THREE.Vector2() }, tAtlas: { value: M.tex }, tPanel: { value: tPanel }, tArt: { value: type === 'tomcat' ? tFlag : tShark },
     uC0: { value: C3(L.col[0]) }, uC1: { value: C3(L.col[1]) }, uC2: { value: C3(L.col[2]) }, uTeam: { value: C3(team) }, uBox: { value: V(I.box[1][0], I.box[1][1], I.box[1][2]) }, uExit: { value: exits.map(e => new THREE.Vector4(e[0], e[1], e[2], Math.max(e[3], e[4]))) }, uFire: { value: new THREE.Vector2() }, uRough: { value: L.rough }, uMetal: { value: L.metal }, uGrime: { value: type === 'tomcat' || type === 'warthog' ? 1 : .8 }, uVis: { value: 1 }, uHotK: { value: type === 'warthog' ? 2 : 18 }, uCut: { value: -99 } };
   const std = o => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMapIntensity: 1, ...o }), depth = inject(new THREE.MeshDepthMaterial(), '', u, {}, nozAt); depth.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <begin_vertex>', 'vec3 transformed=bend(position,int(ex.y*255.+.5));'); }; depth.customProgramCacheKey = () => 'jetdepth' + nozAt;
-  const mats = { paint: inject(std(), PAINT, u, { SCHEME: L.scheme, ...(type === 'warthog' ? { SHARK: 1 } : {}) }, nozAt), metal: inject(std(), STEEL, u, { KIND: 1 }, nozAt), burnt: inject(std(), BURNT, u, { KIND: 2 }, nozAt), glow: inject(std(), GLOW, u, { KIND: 3 }, nozAt), dark: inject(std(), SOLID(['.018', '.7', '.3']), u, { KIND: 4 }, nozAt), frame: inject(std(), SOLID(['.03', '.6', '.2']), u, { KIND: 5 }, nozAt) };
+  const mats = { paint: inject(std(), PAINT, u, { SCHEME: L.scheme, ...(type === 'warthog' ? { SHARK: 1 } : type === 'tomcat' ? { FLAG: 1 } : {}) }, nozAt), metal: inject(std(), STEEL, u, { KIND: 1 }, nozAt), burnt: inject(std(), BURNT, u, { KIND: 2 }, nozAt), glow: inject(std(), GLOW, u, { KIND: 3 }, nozAt), dark: inject(std(), SOLID(['.018', '.7', '.3']), u, { KIND: 4 }, nozAt), frame: inject(std(), SOLID(['.03', '.6', '.2']), u, { KIND: 5 }, nozAt) };
   mats.glass = inject(new THREE.MeshStandardMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 1.2 }), /* glsl */`vec3 P=vO,n0=normalize(vN0); float ao=1.,rough=.05,met=${(.55 * L.gold + .1).toFixed(2)},bh=0.; diffuseColor=vec4(${C3(L.glass).multiplyScalar(1.2).toArray().map(x => x.toFixed(4)).join(',')},1.); `, u, { KIND: 6, GLASS: 1 }, nozAt);
   { const f = mats.glass.onBeforeCompile; mats.glass.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.); diffuseColor.a=mix(${(.50 + L.gold * .25).toFixed(2)},.98,fr); float hl=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)); diffuseColor.a=clamp(max(diffuseColor.a,hl*.25),0.,1.);\n#include <opaque_fragment>`); }; }
   const body = new THREE.Group(), glass = []; g.add(body);
