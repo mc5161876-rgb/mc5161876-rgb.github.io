@@ -11,7 +11,7 @@ const B = [[29, 25.6, 25, 4.6, 6, 15.5], [29, 34.4, 22, 4.2, 3.4, 12], [29, 39.6
 const HIT = /* glsl */`
   const vec3 BC[${B.length}]=vec3[${B.length}](${B.map(b => `vec3(${b.slice(0, 3).map(x => x.toFixed(2))})`)}), BH[${B.length}]=vec3[${B.length}](${B.map(b => `vec3(${b.slice(3).map(x => x.toFixed(2))})`)});
   float slabs(vec3 o,vec3 i,vec3 h){ vec3 a=(-h-o)*i,b=(h-o)*i,mn=min(a,b),mx=max(a,b); float t0=max(mn.x,max(mn.y,mn.z)),t1=min(mx.x,min(mx.y,mx.z)); return t1>max(t0,0.)?max(t0,0.):1e9; }
-  float trace(vec3 o,vec3 d,int n,out vec3 N){ vec3 i=1./(d+vec3(1e-5)); float t=1e9; N=vec3(0,1,0); for(int k=0;k<n;k++){ float s=slabs(o-BC[k],i,BH[k]); if(s<t){ t=s; vec3 q=(o+d*s-BC[k])/BH[k], a=abs(q); N=a.x>a.y&&a.x>a.z?vec3(sign(q.x),0,0):a.y>a.z?vec3(0,sign(q.y),0):vec3(0,0,sign(q.z)); } } return t; }`;
+  float trace(vec3 o,vec3 d,int n,out vec3 N){ vec3 i=1./(d+vec3(1e-5)); float t=1e9; N=vec3(0.,1.,0.); for(int k=0;k<n;k++){ float s=slabs(o-BC[k],i,BH[k]); if(s<t){ t=s; vec3 q=(o+d*s-BC[k])/BH[k], a=abs(q); N=a.x>a.y&&a.x>a.z?vec3(sign(q.x),0.,0.):a.y>a.z?vec3(0.,sign(q.y),0.):vec3(0.,0.,sign(q.z)); } } return t; }`;
 
 function deckMap() { // 80 m x 336 m of flight deck: r,g,b paint, drawn at about 13 pixels a metre
   const W = 1024, H = 4096, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), X = m => (m + 40) / 80 * W, Z = m => (m + 168) / 336 * H, k = W / 80; let s = 91; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
