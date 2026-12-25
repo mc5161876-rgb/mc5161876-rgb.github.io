@@ -75,7 +75,7 @@ const vec3 bR=vec3(5.8,13.5,33.1)*1e-6; const float bM=5e-6, R0=6360e3, R1=6420e
 float hit(vec3 o,vec3 d,float r){ float b=dot(o,d),c=dot(o,o)-r*r; return -b+sqrt(max(b*b-c,0.)); }
 void main(){
   float e=vUv.y*2.-1.; float el=sign(e)*e*e*PI*.5, az=(vUv.x-.5)*2.*PI; float below=max(0.,-el); el=max(el,.002);
-  vec3 d=vec3(cos(el)*cos(az),sin(el),cos(el)*sin(az)), o=vec3(0,R0+1200.,0);
+  vec3 d=vec3(cos(el)*cos(az),sin(el),cos(el)*sin(az)), o=vec3(0.,R0+1200.,0.);
   float L=hit(o,d,R1), dt=L/40.; vec3 sR=vec3(0),sM=vec3(0),ms=vec3(0); float oR=0.,oM=0.,oO=0.;
   for(int i=0;i<40;i++){ float a=(float(i)+.5)/40.; float t=a*a*L, w=2.*a*dt; vec3 p=o+d*t; float h=length(p)-R0, r=exp(-h/8e3)*w, m=exp(-h/1200.)*w, q=max(0.,1.-abs(h-25e3)/15e3)*w; oR+=r;oM+=m;oO+=q;
     float l=hit(p,uSun,R1)/8.; float lR=0.,lM=0.,lO=0.; for(int j=0;j<8;j++){ float g=length(p+uSun*l*(float(j)+.5))-R0; lR+=exp(-g/8e3)*l; lM+=exp(-g/1200.)*l; lO+=max(0.,1.-abs(g-25e3)/15e3)*l; }
