@@ -70,19 +70,22 @@ addEventListener('mousemove', e => { if (state !== 'play' || !locked()) return; 
 let wheelT = 0; addEventListener('wheel', e => { if (state !== 'play' || menuOpen || !game.me) return; e.preventDefault(); /* no page zoom with Ctrl held */ const t = performance.now(), c = e.deltaY < 0 ? 'WheelUp' : 'WheelDown'; if (!e.deltaY || t - wheelT < 160) return; wheelT = t; press(c); release(c); }, { passive: false });
 document.addEventListener('pointerlockchange', () => { if (locked()) full(); /* only now: asking for full screen first uses up the click that the mouse lock needs */ else if (state === 'play' && !menuOpen && !Q.has('auto')) openMenu(); });
 // Battlefield 6's pad layout: left stick throttle and yaw, right stick pitch and roll. Returns the throttle stick, or null without a pad.
+// Keep a light touch near centre, reaching full pitch sooner on a deliberate push or pull.
+const pitchCurve = v => v * (.65 + .35 * Math.abs(v));
 let pad = {}; function gamepad(C) {
   const p = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.mapping === 'standard'); if (!p) { pad = {}; return null; } const dz = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, B = i => !!p.buttons[i]?.pressed, E = (i, f) => { if (B(i) && !pad[i]) f(); pad[i] = B(i); }, [lx, ly, rx, ry] = [0, 1, 2, 3].map(i => dz(p.axes[i] || 0)), curve = v => v * (.4 + .6 * Math.abs(v)), m = game.me;
   if (lx || ly || rx || ry || p.buttons.some(b => b.pressed)) pad.on = true; if (!pad.on) return null;
-  if (B(13)) { look.x = -rx * 2.6; look.y = -ry * 1.2; C.roll = C.pitch = 0; } else { if (pad.look) look.set(0, 0); C.roll = curve(rx); C.pitch = curve(ry) * (opt.invert ? -1 : 1); } pad.look = B(13); C.yaw = lx; pad.zoom = B(6); pad.gun = B(7);
+  if (B(13)) { look.x = -rx * 2.6; look.y = -ry * 1.2; C.roll = C.pitch = 0; } else { if (pad.look) look.set(0, 0); C.roll = curve(rx); C.pitch = pitchCurve(ry) * (opt.invert ? -1 : 1); } pad.look = B(13); C.yaw = lx; pad.zoom = B(6); pad.gun = B(7);
   E(7, fire); E(3, () => swap(1)); E(14, flares); E(15, () => arm(m.wpn === 'RDR' ? 'GUN' : 'RDR')); E(11, view); C.ab = B(10) || C.ab && ly < -.5; return -ly;
 }
 function control(dt) {
-  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
+  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; C.pilot = false; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
+  C.pilot = true;
   // keys and mouse pitch and roll, A and D swing the nose, and the throttle is something you hold: let go and the jet settles near its best turning speed
   const kr = cl(k('rollR') - k('rollL'), -1, 1), kp = k('up') - k('down'), ky = k('yawR') - k('yawL'), ts = gamepad(C), pd = ts !== null; if (!pd) { C.yaw = 0; C.ab = false; } const push = k('faster') - k('slower') || (pd ? ts : 0); C.ab = C.ab || !!k('ab');
   C.brk = push || C.ab ? 0 : cl((m.fl.ias - CRUISE - 4) / 60, 0, .8); const ease = cl(.32 + (CRUISE - m.fl.ias) * .012, .12, .8); C.vec = C.ab && push < -.3; C.thr = C.ab && !C.vec ? 1 : push > 0 ? ease + (1 - ease) * push : push < 0 ? ease * Math.max(0, 1 + push * 1.05) : ease; m.gun = m.wpn === 'GUN' && (!!k('fire') || !!pad.gun);
-  if (!pd) { if (opt.ctl === 'assist') { aim.set(0, 0, -1).applyQuaternion(camQ); steer(m.fl, aim, C); if (C.vec) C.pitch = Math.max(C.pitch, cl(C.pitch * 3, -1, 1)); if (kr) C.roll = kr; if (kp) C.pitch = kp > 0 ? 1 : -.6; if (ky) C.yaw = ky; if (kp || (kr && kp)) { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 4)); } }
-    else { const s = v => v * (.45 + .55 * Math.abs(v)); C.roll = kr || s(stick.x); C.pitch = kp || s(stick.y); C.yaw = ky; if (C.pitch < 0) C.pitch *= .7; stick.multiplyScalar(Math.exp(-dt * 3)); } } // the mouse acts while it moves and centres itself when it stops
+  if (!pd) { if (opt.ctl === 'assist') { aim.set(0, 0, -1).applyQuaternion(camQ); steer(m.fl, aim, C); if (C.vec) C.pitch = Math.max(C.pitch, cl(C.pitch * 3, -1, 1)); if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (kp) { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 4)); } }
+    else { const s = v => v * (.45 + .55 * Math.abs(v)); C.roll = kr || s(stick.x); C.pitch = kp || pitchCurve(cl(stick.y * 1.25, -1, 1)); C.yaw = ky; stick.multiplyScalar(Math.exp(-dt * 3)); } } // the mouse acts while it moves and centres itself when it stops
   else { if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (opt.ctl === 'assist') { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 6)); } }
 }
 

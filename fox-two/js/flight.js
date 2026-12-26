@@ -10,7 +10,7 @@ export const sweepAt = (J, mach) => J.sweep ? cl((mach - .72) / .28, 0, 1) : 0;
 const liftC = a => { const s = Math.abs(a), k = s < .42 ? 3.9 * s : Math.max(.5, 1.638 - (s - .42) * 1.5); return Math.sign(a) * k; };
 
 export function newFlight(type = 'raptor') { return { J: JETS[type] || JETS.raptor, sweep: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), thr: .8, eng: .8, ab: 0, g: 1, aoa: 0, mach: .8, ias: 250, stall: 0, fuelAB: 1 }; }
-// c: {pitch, roll, yaw: -1..1, thr: 0..1, ab: bool, brk: 0..1 air brake, vec: bool, brakes and afterburner together, which throws the nose past the flight path}   dmg: 0..1 loss of performance
+// c: {pitch, roll, yaw: -1..1, thr: 0..1, ab: bool, brk: 0..1 air brake, vec: bool, brakes and afterburner together, which throws the nose past the flight path, pilot: human control}   dmg: 0..1 loss of performance
 export function stepFlight(s, c, dt, dmg = 0) {
   const J = s.J, MASS = J.mass, MIL = J.mil, AB = J.ab, V = Math.max(1, s.v.length()), h = s.p.y, R = rho(h), Q = .5 * R * V * V; s.mach = V / sound(h); s.ias = V * Math.sqrt(R / 1.225);
   L.copy(s.v).applyQuaternion(qi.copy(s.q).invert()); const fw = -L.z; s.aoa = Math.atan2(-L.y, Math.max(1, Math.abs(fw))) * (fw < 0 ? 2 : 1); s.beta = Math.atan2(L.x, Math.max(1, fw));
@@ -28,12 +28,15 @@ export function stepFlight(s, c, dt, dmg = 0) {
   const nzAero = (lift + th * Math.sin(s.aoa)) / (MASS * G); s.g += (nzAero - s.g) * Math.min(1, dt * 12);
   F.divideScalar(MASS); F.y -= G; s.v.addScaledVector(F, dt); s.p.addScaledVector(s.v, dt);
   // fly-by-wire: stick asks for g, limited by structure and angle of attack
-  const auth = cl(Q / 9000, vec ? .6 : .12, 1), nzMax = J.g * (1 - .3 * dmg), want = c.pitch >= 0 ? u.y + c.pitch * (nzMax - u.y) : u.y + c.pitch * (3 + u.y), amax = vec ? J.post : c.ab && V < 170 ? .62 : .46;
-  const aT = vec && c.pitch > .5 ? amax : cl(want * MASS * G / Math.max(Q * S, 1) / 3.9, -.22, amax), path = (nzAero - u.y) * G / V, qF = path + (aT - s.aoa) * cl(2.2 + V / 90, 2, 5.2) * J.rate - (vec ? 0 : Math.max(0, nzAero - nzMax) * .5), kP = cl((Math.abs(c.pitch) - .04) / .3, 0, 1), slow = vec ? 1 : cl((V - 85) / 40, 0, 1);
+  const auth = cl(Q / 9000, vec ? .6 : .12, 1), nzMax = J.g * (1 - .3 * dmg), amax = vec ? J.post : c.ab && V < 170 ? .62 : .46;
+  // Give the pilot more push authority without raising the pull limit or retuning the AI.
+  const pushMax = c.pilot ? nzMax * .7 : 3, response = c.pilot ? Math.min(1, Math.abs(c.pitch) * 3) : 0;
+  const want = u.y + c.pitch * (c.pitch >= 0 ? nzMax - u.y : pushMax + u.y);
+  const aT = vec && c.pitch > .5 ? amax : cl(want * MASS * G / Math.max(Q * S, 1) / 3.9, c.pilot ? -.35 : -.22, amax), path = (nzAero - u.y) * G / V, qF = path + (aT - s.aoa) * cl(2.2 + V / 90, 2, 5.2) * J.rate * (1 + .35 * response) - (vec ? 0 : Math.max(0, nzAero - nzMax) * .5), kP = cl((Math.abs(c.pitch) - .04) / .3, 0, 1), slow = vec ? 1 : cl((V - 85) / 40, 0, 1);
   const qC = (c.pitch * 1.1 * (1 - kP) + qF * kP) * slow + (path + (.3 - Math.max(.3, s.aoa)) * 3) * (1 - slow); // a light touch nudges the nose, a firm pull commands g
   const pMax = 4.1 * J.roll * cl(V / 260, .25, 1) * (1 - .4 * dmg), bT = -c.yaw * (vec ? .34 : .2), rC = (r.y * G / V) + (s.beta - bT) * -2.6;
   s.stall = cl((Math.abs(s.aoa) - .40) / .16, 0, 1) * (V < 210 ? 1 : 0);
-  s.w.x += (cl(qC, -1.1, 1.5) - s.w.x) * Math.min(1, dt * 9 * auth); s.w.z += (-c.roll * pMax - s.w.z) * Math.min(1, dt * 7 * auth); s.w.y += (cl(rC, -.7, .7) - s.w.y) * Math.min(1, dt * 5 * auth);
+  s.w.x += (cl(qC, -1.1, 1.5) - s.w.x) * Math.min(1, dt * (9 + 7 * response) * auth); s.w.z += (-c.roll * pMax - s.w.z) * Math.min(1, dt * 7 * auth); s.w.y += (cl(rC, -.7, .7) - s.w.y) * Math.min(1, dt * 5 * auth);
   dq.set(s.w.x * dt / 2, s.w.y * dt / 2, s.w.z * dt / 2, 1).normalize(); s.q.multiply(dq).normalize();
 }
 // steer the nose toward a world direction (mouse-aim assist and AI pilots share this)
