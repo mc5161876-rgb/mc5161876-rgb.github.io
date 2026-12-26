@@ -22,7 +22,6 @@ const inArtifact = !!window.claude?.use && !Q.has('rtc');
 let gfx, fx, game, hud, terrain, demo, sign, swoop = 0, turn = { x: 0, y: 0, on: 0 }, state = 'load', last = performance.now(), T = 40, camQ = new THREE.Quaternion(), look = new THREE.Vector2(), stick = new THREE.Vector2(), zoom = 0, cockpit, dead = null, net = null, scaleT = 0;
 const wind = () => { const t = Q.has('manual') ? T : Date.now() / 1000 % 46000; U.uWind.value.set(t * 9, t * 4); }; // clouds drift by the clock so every player hides behind the same ones
 const keys = new Set(), held = id => heldBy(id, keys), V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), aim = V(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
-const CRUISE = 161; // 313 knots, where Battlefield 6 jets turn tightest
 const STEPS = [['high', 1], ['high', .82], ['medium', .95], ['medium', .78], ['low', .9], ['low', .7], ['low', .55]], ad = { i: 0, fr: [], skip: 0, wait: 0, probe: 0, from: 0, ok: 0, ban: 99, now: 0 };
 const progress = (p, s) => { $('bar').style.width = Math.round(p * 100) + '%'; $('step').textContent = s; };
 
@@ -41,11 +40,20 @@ function showDemo() { demo?.dispose(); demo = makeJet('#2f7fd0', gfx.fx, opt.jet
   if (sign) { sign.removeFromParent(); sign.geometry.dispose(); sign.material.dispose(); } sign = letterMesh(JETS[opt.jet].tag); sign.material.color.setRGB(1, 1, 1).multiplyScalar(1.5); gfx.scene.add(sign); }
 function setQuality() { gfx.auto = opt.quality === 'auto'; ad.i = 0; ad.ban = 99; ad.probe = 0; ad.fr.length = 0; ad.skip = 40; const [q, k] = gfx.auto ? STEPS[0] : [opt.quality, 1]; gfx.scale = k; gfx.setQuality(q); terrain?.detail(gfx.o.grid); }
 const hooks = {
-  spawned(e) { eul.setFromQuaternion(e.fl.q); eul.z = 0; camQ.setFromEuler(eul); look.set(0, 0); stick.set(0, 0); dead = null; cam3.cut = 1; gfx.finalU.uHit.value = 0; gfx.reset(); },
+  spawned(e) { eul.setFromQuaternion(e.fl.q); eul.z = 0; camQ.setFromEuler(eul); look.set(0, 0); stick.set(0, 0); dead = null; hud.resetCombat(); zoom = 0; cam3.cut = 1; gfx.finalU.uHit.value = 0; gfx.reset(); },
   // Hits flash and sound without moving the camera or disrupting aim.
   hurt(d) { gfx.finalU.uHit.value = Math.min(1, gfx.finalU.uHit.value + d / 50); audio.burst('hurt'); }, hitmark(big) { hud.mark = big ? .5 : .14; hud.big = big; },
   forced(e) { hud.msg = `${e.name} used their flares`; hud.msgT = 2; },
-  kill(e, k) { hud.msg = `${e.name} is down`; hud.msgT = 3; hud.mark = .6; hud.big = true; if (k !== 'gun') audio.say('Splash one'); }, died(s, k) { dead = { by: s && s !== game.me ? s : null, p: game.me.fl.p.clone(), v: game.me.fl.v.clone().multiplyScalar(.4), t: 0 }; hud.msg = k === 'edge' ? 'You left the battle' : s && s !== game.me ? `${s.name} got you` : 'You crashed'; hud.msgT = 5; },
+  kill(e, k) {
+    hud.confirm(e, k);
+    if (k !== 'gun') audio.say('Splash one');
+  },
+  died(s, k, wreck) {
+    const f = game.me.fl;
+    dead = { wreck, p: f.p.clone(), heading: Math.atan2(-f.v.x, -f.v.z), t: 0 };
+    hud.down(s, k);
+    gfx.reset();
+  },
 };
 function startWith(name, n) { net = n; opt.name = name; saveOpt(); demo.visible = sign.visible = false; demo.anim({ pitch: 0, roll: 0, yaw: 0, ab: 0, thr: 0 }, 1); if (game.me) return; game.join(name, n, opt.jet); state = 'play'; document.body.dataset.state = 'play'; hideMenu(); }
 
@@ -67,7 +75,15 @@ const fire = () => { const m = game.me; if (!m?.alive || m.wpn === 'GUN') return
 $('hud').addEventListener('mousedown', e => { if (state !== 'play' || menuOpen) return; if (!locked()) { lock(); audio.start(); return; } if (e.button) e.preventDefault(); press('Mouse' + e.button); });
 addEventListener('mouseup', e => { if (state === 'play' && !menuOpen && e.button > 2) e.preventDefault(); release('Mouse' + e.button); }); $('hud').addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => { if (state !== 'play' || !locked()) return; const k = .0021 * opt.sens * (zoom > .5 ? .45 : 1), x = cl(e.movementX, -200, 200) * k, y = cl(e.movementY, -200, 200) * k * (opt.invert ? -1 : 1);
-  if (held('look') || !game.me.alive) { look.x -= x; look.y = cl(look.y - y, -1.4, 1.4); } else if (opt.ctl === 'assist') { q.setFromEuler(eul.set(-y, -x, 0)); camQ.multiply(q).normalize(); } else { stick.x += x * 4; stick.y -= y * 4; const l = stick.length(); if (l > 1) stick.divideScalar(l); } });
+  if (pad.on && (x || y)) {
+    if (pad.look) look.set(0, 0);
+    pad.on = pad.look = pad.gun = pad.zoom = false;
+  }
+  if (held('look') || !game.me.alive) { look.x -= x; look.y = cl(look.y - y, -1.4, 1.4); } else if (opt.ctl === 'assist') { q.setFromEuler(eul.set(-y, -x, 0)); camQ.multiply(q).normalize(); } else {
+    // A deliberate reversal should take effect without dragging through the previous turn.
+    if (x * stick.x < 0) stick.x *= Math.exp(-Math.abs(x) * 12);
+    if (y * stick.y > 0) stick.y *= Math.exp(-Math.abs(y) * 12);
+    stick.x += x * 4; stick.y -= y * 4; const l = stick.length(); if (l > 1) stick.divideScalar(l); } });
 let wheelT = 0; addEventListener('wheel', e => { if (state !== 'play' || menuOpen || !game.me) return; e.preventDefault(); /* no page zoom with Ctrl held */ const t = performance.now(), c = e.deltaY < 0 ? 'WheelUp' : 'WheelDown'; if (!e.deltaY || t - wheelT < 160) return; wheelT = t; press(c); release(c); }, { passive: false });
 document.addEventListener('pointerlockchange', () => { if (locked()) full(); /* only now: asking for full screen first uses up the click that the mouse lock needs */ else if (state === 'play' && !menuOpen && !Q.has('auto')) openMenu(); });
 // Battlefield 6's pad layout: left stick throttle and yaw, right stick pitch and roll. Returns the throttle stick, or null without a pad.
@@ -75,18 +91,24 @@ document.addEventListener('pointerlockchange', () => { if (locked()) full(); /* 
 const pitchCurve = v => v * (.65 + .35 * Math.abs(v));
 let pad = {}; function gamepad(C) {
   const p = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.mapping === 'standard'); if (!p) { pad = {}; return null; } const dz = v => Math.abs(v) < .12 ? 0 : (v - Math.sign(v) * .12) / .88, B = i => !!p.buttons[i]?.pressed, E = (i, f) => { if (B(i) && !pad[i]) f(); pad[i] = B(i); }, [lx, ly, rx, ry] = [0, 1, 2, 3].map(i => dz(p.axes[i] || 0)), curve = v => v * (.4 + .6 * Math.abs(v)), m = game.me;
-  if (lx || ly || rx || ry || p.buttons.some(b => b.pressed)) pad.on = true; if (!pad.on) return null;
+  if (lx || ly || rx || ry || p.buttons.some(b => b.pressed)) {
+    if (!pad.on) stick.set(0, 0);
+    pad.on = true;
+  }
+  if (!pad.on) return null;
   if (B(13)) { look.x = -rx * 2.6; look.y = -ry * 1.2; C.roll = C.pitch = 0; } else { if (pad.look) look.set(0, 0); C.roll = curve(rx); C.pitch = pitchCurve(ry) * (opt.invert ? -1 : 1); } pad.look = B(13); C.yaw = lx; pad.zoom = B(6); pad.gun = B(7);
   E(7, fire); E(3, () => swap(1)); E(14, flares); E(15, () => arm(m.wpn === 'RDR' ? 'GUN' : 'RDR')); E(11, view); C.ab = B(10) || C.ab && ly < -.5; return -ly;
 }
 function control(dt) {
-  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; C.pilot = false; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
+  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; C.pilot = false; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.brk = 0; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
   C.pilot = true;
   // keys and mouse pitch and roll, A and D swing the nose, and the throttle is something you hold: let go and the jet settles near its best turning speed
   const kr = cl(k('rollR') - k('rollL'), -1, 1), kp = k('up') - k('down'), ky = k('yawR') - k('yawL'), ts = gamepad(C), pd = ts !== null; if (!pd) { C.yaw = 0; C.ab = false; } const push = k('faster') - k('slower') || (pd ? ts : 0); C.ab = C.ab || !!k('ab');
-  C.brk = push || C.ab ? 0 : cl((m.fl.ias - CRUISE - 4) / 60, 0, .8); const ease = cl(.32 + (CRUISE - m.fl.ias) * .012, .12, .8); C.vec = C.ab && push < -.3; C.thr = C.ab && !C.vec ? 1 : push > 0 ? ease + (1 - ease) * push : push < 0 ? ease * Math.max(0, 1 + push * 1.05) : ease; m.gun = m.wpn === 'GUN' && (!!k('fire') || !!pad.gun);
+  // Each aircraft has its own best-turn band on the speed tape.
+  const cruise = (m.fl.J.corner[0] + m.fl.J.corner[1]) * .5;
+  C.brk = push || C.ab ? 0 : cl((m.fl.ias - cruise - 4) / 60, 0, .8); const ease = cl(.32 + (cruise - m.fl.ias) * .012, .12, .8); C.vec = C.ab && push < -.3; C.thr = C.ab && !C.vec ? 1 : push > 0 ? ease + (1 - ease) * push : push < 0 ? ease * Math.max(0, 1 + push * 1.05) : ease; m.gun = m.wpn === 'GUN' && (!!k('fire') || !!pad.gun);
   if (!pd) { if (opt.ctl === 'assist') { aim.set(0, 0, -1).applyQuaternion(camQ); steer(m.fl, aim, C); if (C.vec) C.pitch = Math.max(C.pitch, cl(C.pitch * 3, -1, 1)); if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (kp) { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 4)); } }
-    else { const s = v => v * (.45 + .55 * Math.abs(v)); C.roll = kr || s(stick.x); C.pitch = kp || pitchCurve(cl(stick.y * 1.25, -1, 1)); C.yaw = ky; stick.multiplyScalar(Math.exp(-dt * 3)); } } // the mouse acts while it moves and centres itself when it stops
+    else { const s = v => v * (.45 + .55 * Math.abs(v)); C.roll = kr || s(stick.x); C.pitch = kp || pitchCurve(cl(stick.y * 1.25, -1, 1)); C.yaw = ky; stick.multiplyScalar(Math.exp(-dt * 3.8)); } } // the mouse acts while it moves and centres itself when it stops
   else { if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (opt.ctl === 'assist') { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 6)); } }
 }
 
@@ -105,7 +127,23 @@ function camera(dt) {
     gfx.near = back + len; if (S.cut) gfx.reset(); heat(demo, demo.userData.uniforms.uFire.value.x); sun(a); return;
   }
   const f = m.fl, I = m.mesh.userData.info, inside = opt.cam === 1;
-  if (!m.alive && dead) { dead.t += dt; dead.p.addScaledVector(dead.v, dt); dead.v.multiplyScalar(1 - dt * .8); dead.p.y = Math.max(dead.p.y, groundAt(dead.p.x, dead.p.z) + 8); a.set(Math.sin(dead.t * .25 + 1) * 70, 22, Math.cos(dead.t * .25 + 1) * 70).add(dead.p); a.y = Math.max(a.y, groundAt(a.x, a.z) + 12); C.position.lerp(a, 1 - Math.exp(-dt * 2.5)); C.up.set(0, 1, 0); b.copy(dead.p); if (dead.t > 2 && dead.by?.alive) { b.copy(dead.by.fl.p); } q.copy(C.quaternion); C.lookAt(b); cq.copy(C.quaternion); C.quaternion.copy(q).slerp(cq, 1 - Math.exp(-dt * 4)); C.fov += (44 - C.fov) * Math.min(1, dt * 2); cockpit.visible = false; m.mesh.userData.inside(false); cam3.cut = 1; sun(C.position); return; }
+  if (!m.alive && dead) {
+    // Follow the actual tumbling airframe. If it hits the ground, orbit the impact site.
+    dead.t += dt;
+    const w = dead.wreck, t = dead.t, angle = dead.heading + .53 + .34 * t;
+    if (w) {
+      dead.p.copy(w.p);
+      if (game.bodies.includes(w)) dead.p.addScaledVector(w.v, dt);
+    }
+    const radius = 39 + 36 * (1 - Math.exp(-t * 1.3));
+    C.position.set(Math.sin(angle) * radius, 12 + 3 * t, Math.cos(angle) * radius).add(dead.p);
+    C.position.y = Math.max(C.position.y, groundAt(C.position.x, C.position.z) + 8);
+    C.up.set(0, 1, 0);
+    C.lookAt(dead.p);
+    C.fov = 43 + 19 * Math.exp(-t * 2);
+    fx.dustK.value = 0;
+    cockpit.visible = false; m.mesh.userData.inside(false); cam3.cut = 1; sun(C.position); return;
+  }
   const back = held('back'), assist = opt.ctl === 'assist'; m.mesh.userData.inside(inside);
   if (assist) { // keep the horizon level except when looking nearly straight up or down
     a.set(1, 0, 0).applyQuaternion(camQ); b.set(0, 1, 0).applyQuaternion(camQ); c.set(0, 0, -1).applyQuaternion(camQ); const lv = Math.atan2(a.y, b.y); q.setFromAxisAngle(up.set(0, 0, 1), -lv * Math.min(1, dt * 3.2 * Math.max(0, 1 - Math.abs(c.y) * 1.02))); camQ.multiply(q).normalize(); cq.copy(inside ? q.copy(f.q).slerp(camQ, .55) : camQ); }
@@ -180,7 +218,7 @@ const go2 = s => {
   step = s; if (s === 'friends') { code ||= makeCode(); early ||= rtcNet(code); } else { early?.close(); early = null; } $('match').open = s === 'solo'; refreshMenu(); $('menu').scrollTop = 0; (s ? $('head') : $('name')).focus({ preventScroll: true }); };
 function hideMenu() { cancelBind(); menuOpen = false; $('menu').hidden = true; document.activeElement?.blur(); }
 function tab(n) { cancelBind(); for (const b of $('tabs').children) { const on = b.dataset.tab === n; b.setAttribute('aria-selected', on); $('tab-' + b.dataset.tab).hidden = !on; } $('menu').dataset.tab = n; $('menu').scrollTop = 0; }
-function openMenu(t = 'play') { menuOpen = true; keys.clear(); $('board').hidden = true; $('menu').hidden = false; tab(t); if (locked()) document.exitPointerLock(); refreshMenu(); }
+function openMenu(t = 'play') { menuOpen = true; keys.clear(); stick.set(0, 0); look.set(0, 0); $('board').hidden = true; $('menu').hidden = false; tab(t); if (locked()) document.exitPointerLock(); refreshMenu(); }
 function resume() { hideMenu(); audio.start(); lock(); }
 function board() { const t = $('rows'); t.replaceChildren(...[...game.jets.values()].sort((x, y) => y.kills - x.kills || x.deaths - y.deaths).map(e => { const r = document.createElement('tr'); if (e === game.me) r.className = 'me'; for (const v of [e.name + (e.bot ? ' (AI)' : ''), e.fl.J.tag, game.cfg.mode === 'ffa' ? '' : e.team === 'A' ? 'Blue' : 'Red', e.kills, e.deaths]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); }
 function status() { const n = 1 + game.peers.size; $('net').textContent = !net ? '' : net.status === 'online' ? (n > 1 ? `${n} pilots online` : net.kind === 'rtc' ? `Room ${net.code}: waiting for friends` : 'Waiting for friends') : net.note || 'Connecting'; }
@@ -205,7 +243,7 @@ $('join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (
 let roomP = null; $('fly').onclick = async () => { roomP ||= roomNet(); audio.start(); lock(); $('fly').disabled = true; $('fly').firstChild.textContent = 'Connecting'; const n = await roomP.catch(() => null); $('fly').disabled = false; $('fly').firstChild.textContent = 'Fly'; startWith(nm(), n); if (!n) { hud.msg = 'Live play is unavailable here, flying against AI'; hud.msgT = 6; } };
 $('resume').onclick = resume; $('copy').onclick = async () => { const u = link(); try { await navigator.clipboard.writeText(u); $('copy').textContent = 'Copied'; } catch { $('link').select(); $('copy').textContent = 'Press ' + (mac ? '⌘C' : 'Ctrl + C'); } setTimeout(() => $('copy').textContent = 'Copy link', 4000); };
 $('leave').onclick = () => { net?.close(); try { history.replaceState(null, '', location.pathname + location.search); } catch {} location.reload(); };
-$('name').onchange = () => { opt.name = nm(); saveOpt(); if (game.me) game.me.name = opt.name; }; for (const k of ['ctl', 'quality']) $(k).onchange = () => { opt[k] = $(k).value; saveOpt(); if (k === 'quality') setQuality(); if (k === 'ctl' && game.me) { stick.set(0, 0); hooks.spawned(game.me); } }; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('vol').oninput = () => { opt.vol = +$('vol').value; audio.volume(opt.vol); saveOpt(); }; $('invert').onchange = () => { opt.invert = $('invert').checked; saveOpt(); }; audio.volume(opt.vol);
+$('name').onchange = () => { opt.name = nm(); saveOpt(); if (game.me) game.me.name = opt.name; }; for (const k of ['ctl', 'quality']) $(k).onchange = () => { opt[k] = $(k).value; saveOpt(); if (k === 'quality') setQuality(); if (k === 'ctl' && game.me?.alive) { stick.set(0, 0); hooks.spawned(game.me); } }; $('sens').oninput = () => { opt.sens = +$('sens').value; saveOpt(); }; $('vol').oninput = () => { opt.vol = +$('vol').value; audio.volume(opt.vol); saveOpt(); }; $('invert').onchange = () => { opt.invert = $('invert').checked; saveOpt(); }; audio.volume(opt.vol);
 $('full').onchange = () => { opt.full = $('full').checked; saveOpt(); if (!opt.full && document.fullscreenElement) document.exitFullscreen(); else if (state === 'play') full(); }; if (!document.documentElement.requestFullscreen) $('full').parentElement.hidden = true;
 for (const b of $('tabs').children) b.onclick = () => tab(b.dataset.tab); bindList($('binds'), $('bindsay')); $('unbind').onclick = resetBinds;
 $('ctrlnote').textContent = mac ? 'On a Mac, Ctrl with an arrow key can switch desktops, so avoid holding Ctrl while you roll with the arrows.' : canLock ? 'Left Ctrl is safe to hold while the game is full screen. In a window, Ctrl + W closes the tab.' : 'This browser can\'t stop Ctrl + W from closing the tab, so nose down starts on the down arrow here. Chrome and Edge can use Left Ctrl.';

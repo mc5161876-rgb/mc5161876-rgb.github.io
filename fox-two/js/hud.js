@@ -6,8 +6,70 @@ import { JETS, TYPES } from './jets.js';
 import { label, first } from './binds.js';
 const v = new THREE.Vector3(), w = new THREE.Vector3(), f = new THREE.Vector3(), q = new THREE.Quaternion(), G = '#8dffb0', RED = '#ff6b57', AMB = '#ffc44d', BLU = '#7cc4ff';
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
+const cause = k => WEAPONS[k]?.name || ({ gun: 'Cannon', crash: 'Impact', edge: 'Out of bounds', ram: 'Collision' })[k] || 'Combat';
+const GOLD = '#ffcd68', ICE = '#92eaff', CORAL = '#ff9678';
 export class Hud {
-  constructor(cv, gfx, game) { this.cv = cv; this.c = cv.getContext('2d'); this.gfx = gfx; this.g = game; this.mark = 0; this.killT = 0; this.msg = ''; this.msgT = 0; }
+  constructor(cv, gfx, game) { this.cv = cv; this.c = cv.getContext('2d'); this.gfx = gfx; this.g = game; this.resetCombat(); }
+  resetCombat() {
+    this.mark = this.msgT = this.streak = this.warn = this.inc = 0;
+    this.pull = this.big = false; this.msg = ''; this.banner = null;
+  }
+  confirm(e, k) {
+    if (!this.g.me.alive) return;
+    this.streak++;
+    this.mark = .48; this.big = true;
+    const title = this.streak > 1 ? `AIR KILL   /   ${this.streak} STREAK` : 'AIR KILL';
+    this.banner = { t: this.g.t, title, detail: `${e.name}   /   ${e.fl.J.tag}   /   ${cause(k)}` };
+  }
+  down(s, k) {
+    const by = s && s !== this.g.me;
+    this.mark = this.msgT = 0;
+    const title = k === 'edge' ? 'OUT OF BOUNDS' : k === 'crash' ? 'CRASHED' : k === 'ram' ? 'COLLISION' : 'SHOT DOWN';
+    const detail = by ? `${s.name}   /   ${s.fl.J.tag}   /   ${cause(k)}` : this.g.me.fl.J.name;
+    this.banner = { t: this.g.t, title, detail, down: true };
+  }
+  combatBanner(cx, H) {
+    const b = this.banner;
+    if (!b || this.g.cfg.over) return;
+    const t = this.g.t - b.t, fade = b.down ? 1 : cl((2.35 - t) * 3, 0, 1);
+    if (!fade) return;
+    const c = this.c, accent = b.down ? CORAL : GOLD, enter = 1 - Math.pow(1 - cl(t / .19, 0, 1), 3);
+    c.save(); c.globalAlpha = fade * (.5 + .5 * enter);
+    c.translate(cx, (b.down ? H * .235 : H * .84) + (1 - enter) * 12);
+    const scale = Math.min(1, (this.W - 28) / 370, H / 600, b.down ? 1 : Math.max(.65, (this.W - 550) / 365));
+    c.scale(scale, scale);
+    const grad = c.createLinearGradient(-184, 0, 184, 0);
+    for (const [x, a] of [[0,0],[.19,.76],[.5,.92],[.81,.76],[1,0]]) grad.addColorStop(x, `rgba(4,17,29,${a})`);
+    c.fillStyle = grad; c.fillRect(-184, -33, 368, 66);
+    c.fillStyle = accent;
+    c.font = '700 25px "Saira Condensed", "Arial Narrow", sans-serif';
+    c.textAlign = 'center'; c.fillText(b.title, 0, -3, 205);
+    const len = Math.min(105, c.measureText(b.title).width * .5) + 14;
+    for (const s of [-1, 1]) {
+      c.save(); c.scale(s, b.down ? -1 : 1); c.translate(len + (1 - enter) * 21, b.down ? 12 : -12);
+      c.beginPath(); c.moveTo(0, 4); c.lineTo(10, -4); c.lineTo(42, -4); c.lineTo(10, 0); c.fill();
+      c.fillRect(10, 3, 16, 2); c.restore();
+    }
+    c.font = 'bold 14px B612, "Segoe UI", sans-serif';
+    c.fillStyle = '#fff'; c.fillText(b.detail, 0, 19, 292);
+    c.fillStyle = accent;
+    const bar = 108 * enter * (b.down ? cl(this.g.me.respawn / 5, 0, 1) : 1);
+    c.fillRect(-bar, -33, 2 * bar, 2); c.restore();
+  }
+  respawn(cx, H, me) {
+    this.combatBanner(cx, H);
+    if (this.g.cfg.over) return;
+    const c = this.c, y = H - Math.min(93, H * .18), gap = Math.min(154, this.W / (TYPES.length + .4));
+    this.text(`Back in the air in ${Math.ceil(me.respawn)}`, cx, y - 10, 18, 'center', '#fff', 'bold');
+    TYPES.forEach((k, i) => {
+      const on = me.pick === k, x = cx + (i - (TYPES.length - 1) / 2) * gap;
+      c.fillStyle = on ? 'rgba(7,32,50,.95)' : 'rgba(4,15,28,.66)';
+      c.fillRect(x - gap * .5 + 2, y + 6, gap - 4, 51);
+      if (on) { c.fillStyle = ICE; c.fillRect(x - gap * .5 + 2, y + 6, gap - 4, 3); }
+      this.text(`${i + 1}  ${JETS[k].tag}`, x, y + 29, gap < 100 ? 13 : 17, 'center', on ? ICE : '#fff', 'bold');
+      if (on || gap > 124) this.text(on ? 'SELECTED' : JETS[k].role, x, y + 47, 10, 'center', on ? ICE : '#d4e0e9');
+    });
+  }
   P(p) { v.copy(p).project(this.gfx.camera); const z = v.z; w.copy(p).sub(this.gfx.camera.position); const front = w.dot(this.gfx.camera.getWorldDirection(f)) > 0; return { x: (v.x * .5 + .5) * this.W, y: (-v.y * .5 + .5) * this.H, ok: front && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, front, z }; }
   text(s, x, y, size = 14, al = 'left', col = G, wt = '') { const c = this.c; c.font = `${wt} ${size}px B612, "Segoe UI", sans-serif`; c.textAlign = al; c.shadowBlur = 0; c.lineJoin = 'round'; const lw = c.lineWidth, ss = c.strokeStyle; c.lineWidth = 3; c.strokeStyle = 'rgba(2,14,22,.62)'; c.strokeText(s, x, y); c.lineWidth = lw; c.strokeStyle = ss; c.fillStyle = col; c.fillText(s, x, y); }
   line(...p) { const c = this.c, l = c.lineWidth, s = c.strokeStyle; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.lineWidth = l + 2; c.strokeStyle = 'rgba(2,14,22,.32)'; c.stroke(); c.lineWidth = l; c.strokeStyle = s; c.stroke(); }
@@ -15,7 +77,7 @@ export class Hud {
   draw(dt, o) { // o: {aim, assist, zoom, inside, t}
     const dpr = Math.min(2, devicePixelRatio || 1), W = this.W = innerWidth, H = this.H = innerHeight, cv = this.cv, c = this.c, g = this.g, me = g.me; if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; } c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); if (!me) return;
     const cx = W / 2, cy = H / 2, F = me.fl, alive = me.alive, blink = o.t % .5 < .3; c.lineWidth = 1.6; c.lineCap = 'round'; c.lineJoin = 'round';
-    this.feed(W); this.score(W); if (!alive) { this.text(me.respawn > 0 && !g.cfg.over ? `Back in the air in ${Math.ceil(me.respawn)}` : '', cx, H * .78, 20, 'center', '#fff'); if (!g.cfg.over) { const n = TYPES.length, gap = Math.min(190, W / (n + .5)); this.text('Change jet', cx, H * .78 + 40, 13, 'center', '#cfe3da'); TYPES.forEach((k, i) => { const on = me.pick === k, x = cx + (i - (n - 1) / 2) * gap; this.text(`${i + 1}  ${JETS[k].tag}`, x, H * .78 + 66, 18, 'center', on ? '#fff' : G, on ? 'bold' : ''); this.text(JETS[k].role, x, H * .78 + 84, 11, 'center', on ? '#fff' : '#cfe3da'); }); } if (this.msgT > 0) { this.msgT -= dt; this.text(this.msg, cx, H * .30, 26, 'center', '#fff', 'bold'); } this.over(cx, cy); return; }
+    this.feed(W); this.score(W); if (!alive) { this.respawn(cx, H, me); this.over(cx, cy); return; }
     const spd = F.v.length(), kt = Math.round(F.ias * 1.944), alt = F.p.y, agl = alt - groundAt(F.p.x, F.p.z), nose = this.P(v.set(0, 0, -1).applyQuaternion(F.q).multiplyScalar(4000).add(F.p).clone()), vel = this.P(w.copy(F.v).normalize().multiplyScalar(4000).add(F.p).clone()), px = H / (2 * Math.tan(this.gfx.camera.fov * Math.PI / 360));
     c.strokeStyle = G; c.fillStyle = G; 
     // pitch ladder around the flight path
@@ -29,18 +91,30 @@ export class Hud {
     const hd = (Math.atan2(F.v.x, -F.v.z) * 57.3 + 360) % 360; c.save(); c.beginPath(); c.rect(cx - 170, 14, 340, 40); c.clip(); for (let k = -40; k <= 40; k += 1) { const h = Math.round(hd / 5) * 5 + k * 5, x = cx + (h - hd) * 4.2; if (Math.abs(x - cx) > 172) continue; const n = ((h % 360) + 360) % 360; this.line(x, 46, x, n % 15 ? 50 : 54); if (n % 15 === 0) this.text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] || String(n).padStart(3, '0'), x, 38, 12, 'center'); } c.restore(); c.fillStyle = G; c.beginPath(); c.moveTo(cx, 58); c.lineTo(cx - 6, 66); c.lineTo(cx + 6, 66); c.fill();
     // other aircraft
     const L = me.lock, tg = L.tgt && g.jets.get(L.tgt), ring = Math.min(W, H) * .33;
-    for (const e of g.jets.values()) if (e !== me && e.alive) { const D = e.fl.p.distanceTo(F.p); if (D > 24000) continue; const foe = g.hostile(me, e); if (foe && e.hid && D > 250) continue; /* clouds hide jets from everyone */ const col = foe ? RED : BLU, s = this.P(e.fl.p), cur = e === tg; if (s.ok) { c.strokeStyle = c.fillStyle = col; const b = cl(px * 17 / D, 11, 90); if (cur) { c.lineWidth = 2; const k = b + 4; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.line(s.x + i * k, s.y + j * k * .5, s.x + i * k, s.y + j * k, s.x + i * k * .5, s.y + j * k); if (L.p > 0) { const r = L.on ? k * 1.02 : k * (2.6 - 1.5 * L.p); c.strokeStyle = L.on ? RED : AMB; c.lineWidth = L.on ? 3 : 2; c.save(); c.translate(s.x, s.y); c.rotate(L.on ? Math.PI / 4 : L.p * 1.2); c.strokeRect(-r * .72, -r * .72, r * 1.44, r * 1.44); c.restore(); if (L.on && blink) this.text('LOCKED', s.x, s.y - k - 26, 14, 'center', RED, 'bold'); } c.lineWidth = 1.6; const cv = -w.subVectors(e.fl.p, F.p).normalize().dot(v.subVectors(e.fl.v, F.v)); this.text(`${(D / 1000).toFixed(1)} km`, s.x, s.y + k + 16, 12, 'center', col); this.text(`${cv > 0 ? 'closing' : 'opening'} ${Math.abs(Math.round(cv * 1.944))}`, s.x, s.y + k + 31, 11, 'center', col); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(s.x - 22, s.y - k - 9, 44, 4); c.fillStyle = col; c.fillRect(s.x - 22, s.y - k - 9, .44 * cl(e.hp, 0, 100), 4); } else { c.globalAlpha = D > 9000 ? .6 : .95; c.beginPath(); c.moveTo(s.x, s.y - 8 - b * .4); c.lineTo(s.x - 5, s.y - 15 - b * .4); c.lineTo(s.x + 5, s.y - 15 - b * .4); c.fill(); c.globalAlpha = 1; } if (D < 9000 || cur) this.text(`${e.name}  ${e.fl.J.tag}`, s.x, s.y - b - 15, 12, 'center', col); }
+    const seeker = WEAPONS[me.wpn];
+    if (seeker && me.ammo[me.wpn] && nose.front && !o.look) {
+      // Four short arcs mark the usable seeker cone without obscuring the flight path.
+      c.save(); c.strokeStyle = L.on ? GOLD : '#fff'; c.globalAlpha = L.p ? .78 : .46; c.lineWidth = 2;
+      const radius = px * Math.tan(seeker.cone);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI * (.25 + i * .5);
+        c.beginPath(); c.arc(nose.x, nose.y, radius, a - .16, a + .16); c.stroke();
+      }
+      c.restore();
+    }
+    for (const e of g.jets.values()) if (e !== me && e.alive) { const D = e.fl.p.distanceTo(F.p); if (D > 24000) continue; const foe = g.hostile(me, e); if (foe && e.hid && D > 250) continue; /* clouds hide jets from everyone */ const col = foe ? RED : BLU, s = this.P(e.fl.p), cur = e === tg; if (s.ok) { c.strokeStyle = c.fillStyle = col; const b = cl(px * 17 / D, 11, 90); if (cur) { c.lineWidth = 2; const k = b + 4; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.line(s.x + i * k, s.y + j * k * .5, s.x + i * k, s.y + j * k, s.x + i * k * .5, s.y + j * k); if (L.p > 0) { const r = L.on ? k * 1.02 : k * (2.6 - 1.5 * L.p); c.strokeStyle = L.on ? RED : AMB; c.lineWidth = L.on ? 3 : 2; c.save(); c.translate(s.x, s.y); c.rotate(L.on ? Math.PI / 4 : L.p * 1.2); c.strokeRect(-r * .72, -r * .72, r * 1.44, r * 1.44); c.restore(); this.text(L.on ? 'LOCKED' : Math.floor(L.p * 100) + '%', s.x, s.y - k - 33, 14, 'center', L.on ? GOLD : '#fff', 'bold'); } c.lineWidth = 1.6; const cv = -w.subVectors(e.fl.p, F.p).normalize().dot(v.subVectors(e.fl.v, F.v)); this.text(`${(D / 1000).toFixed(1)} km`, s.x, s.y + k + 16, 12, 'center', col); this.text(`${cv > 0 ? 'closing' : 'opening'} ${Math.abs(Math.round(cv * 1.944))}`, s.x, s.y + k + 31, 11, 'center', col); c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(s.x - 22, s.y - k - 9, 44, 4); c.fillStyle = col; c.fillRect(s.x - 22, s.y - k - 9, .44 * cl(e.hp, 0, 100), 4); } else { c.globalAlpha = D > 9000 ? .6 : .95; c.beginPath(); c.moveTo(s.x, s.y - 8 - b * .4); c.lineTo(s.x - 5, s.y - 15 - b * .4); c.lineTo(s.x + 5, s.y - 15 - b * .4); c.fill(); c.globalAlpha = 1; } if (D < 9000 || cur) this.text(`${e.name}  ${e.fl.J.tag}`, s.x, s.y - b - 15, 12, 'center', col); }
         else if (cur || (foe && D < 5000)) { w.copy(e.fl.p).sub(this.gfx.camera.position).applyQuaternion(q.copy(this.gfx.camera.quaternion).invert()); const a = Math.atan2(-w.y, w.x); c.fillStyle = col; c.globalAlpha = cur ? 1 : .5; this.arrow(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, a, cur ? 13 : 9); c.globalAlpha = 1; if (cur) this.text(`${(D / 1000).toFixed(1)}`, cx + Math.cos(a) * (ring + 26), cy + Math.sin(a) * (ring + 26) + 4, 12, 'center', col); }
         // gun lead pipper
-        if (cur && foe && D < 1800) { let tt = D / 1030; for (let i = 0; i < 3; i++) { w.copy(e.fl.p).addScaledVector(e.fl.v, tt).addScaledVector(F.v, -tt).addScaledVector(e.acc, .5 * tt * tt); w.y += 4.9 * tt * tt; tt = w.distanceTo(F.p) / (1030 * (1 - .07 * tt)); } const p = this.P(w.clone()); if (p.ok) { const d = Math.hypot(p.x - nose.x, p.y - nose.y), hot = d < 16; c.strokeStyle = hot ? RED : AMB; c.lineWidth = hot ? 3 : 2; c.beginPath(); c.arc(p.x, p.y, 13, 0, 7); c.stroke(); c.beginPath(); c.arc(p.x, p.y, 18, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - D / 1800)); c.stroke(); c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p.x, p.y, 2, 0, 7); c.fill(); c.lineWidth = 1.6; if (s.ok) { c.globalAlpha = .4; this.line(s.x, s.y, p.x, p.y); c.globalAlpha = 1; } } } }
+        if (!seeker && cur && foe && D < 1800) { let tt = D / 1030; for (let i = 0; i < 3; i++) { w.copy(e.fl.p).addScaledVector(e.fl.v, tt).addScaledVector(F.v, -tt).addScaledVector(e.acc, .5 * tt * tt); w.y += 4.9 * tt * tt; tt = w.distanceTo(F.p) / (1030 * (1 - .07 * tt)); } const p = this.P(w.clone()); if (p.ok) { const d = Math.hypot(p.x - nose.x, p.y - nose.y), hot = d < 16; c.strokeStyle = hot ? RED : AMB; c.lineWidth = hot ? 3 : 2; c.beginPath(); c.arc(p.x, p.y, 13, 0, 7); c.stroke(); c.beginPath(); c.arc(p.x, p.y, 18, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - D / 1800)); c.stroke(); c.fillStyle = c.strokeStyle; c.beginPath(); c.arc(p.x, p.y, 2, 0, 7); c.fill(); c.lineWidth = 1.6; if (s.ok) { c.globalAlpha = .4; this.line(s.x, s.y, p.x, p.y); c.globalAlpha = 1; } } } }
     // incoming threats
     let inc = 0, near = 1e9; for (const m of g.missiles.values()) if (m.tgt === me.id) { inc++; const D = m.p.distanceTo(F.p); near = Math.min(near, D); w.copy(m.p).sub(this.gfx.camera.position).applyQuaternion(q.copy(this.gfx.camera.quaternion).invert()); const s = this.P(m.p); c.fillStyle = c.strokeStyle = RED; if (s.ok) { c.lineWidth = 2; const r = 9 + 3 * Math.sin(o.t * 22); this.line(s.x, s.y - r, s.x + r, s.y, s.x, s.y + r, s.x - r, s.y, s.x, s.y - r); this.text(`${(D / 1000).toFixed(1)}`, s.x + 15, s.y + 4, 12, 'left', RED); c.lineWidth = 1.6; } else { const a = Math.atan2(-w.y, w.x); this.arrow(cx + Math.cos(a) * ring * .8, cy + Math.sin(a) * ring * .8, a, 17); } }
     let locked = false, held = false, aimed = null; for (const e of g.jets.values()) if (e.alive && e !== me && g.hostile(me, e)) { if (e.mine ? e.lock.tgt === me.id && e.lock.p > .15 : e.lk === me.id) { locked = true; if (e.mine ? e.lock.on : e.lkOn) held = true; } w.subVectors(F.p, e.fl.p); const D = w.length(); if (D < 1400 && w.dot(f.set(0, 0, -1).applyQuaternion(e.fl.q)) > D * .992) aimed = e; } this.warn = inc ? 2 : locked ? 1 : 0; this.inc = inc;
     c.shadowBlur = 0; const wy = H * .27; let line = 0; const W1 = (s, col, sz = 22) => { this.text(s, cx, wy + line * 28, sz, 'center', col, 'bold'); line++; };
     if (inc) { if (blink) W1('INCOMING', RED, 28); else line++; if (me.jam > 0) W1('Flares out', BLU, 15); else if (me.flare >= 1) W1(`Drop flares: ${label('flares')}`, '#fff', 15); else W1('No flares, break hard or find cover', '#fff', 15); } else if (held) W1('LOCKED', RED, 24); else if (locked) W1('LOCKING', AMB, 22); if (aimed && !inc) W1(`${aimed.name} is aiming at you`, AMB, 15);
     if (me.stun > 0 && blink) W1('SYSTEMS HIT', RED, 20);
-    const sink = -F.v.y; this.pull = sink > 20 && agl / sink < 3.6; if (this.pull && blink) W1('PULL UP', RED, 28); if (F.stall > .5) W1('STALL', AMB); if (me.out) W1(`Turn back: leaving the battle in ${Math.ceil(14 - me.out)}`, AMB, 20); if (me.sup) W1('Repairing and rearming', BLU, 16); if (me.prot > 0) this.text(`Protected ${Math.ceil(me.prot)}`, cx, H * .80, 14, 'center', BLU);
-    if (this.msgT > 0) { this.msgT -= dt; c.globalAlpha = cl(this.msgT, 0, 1); this.text(this.msg, cx, H * .70, 21, 'center', '#fff', 'bold'); c.globalAlpha = 1; } this.mark -= dt; if (this.mark > 0) { c.strokeStyle = this.big ? RED : '#fff'; c.lineWidth = 2.4; const r = this.big ? 16 : 10, x = nose.front ? nose.x : cx, y = nose.front ? nose.y : cy; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.line(x + i * r, y + j * r, x + i * (r + 8), y + j * (r + 8)); c.lineWidth = 1.6; }
+    const sink = -F.v.y; this.pull = sink > 20 && agl / sink < 3.6; if (this.pull && blink) W1('PULL UP', RED, 28); if (F.stall > .5) W1('STALL   /   Ease off and add power', AMB, 17); else if (F.ias < F.J.corner[0] * .8 && !me.ctl.vec && !this.pull) W1('LOW SPEED', AMB, 16); if (me.out) W1(`Turn back: leaving the battle in ${Math.ceil(14 - me.out)}`, AMB, 20); if (me.sup) W1('Repairing and rearming', BLU, 16); if (me.prot > 0) this.text(`Protected ${Math.ceil(me.prot)}`, cx, H * .80, 14, 'center', BLU);
+    this.combatBanner(cx, H);
+    if (this.msgT > 0) { this.msgT -= dt; c.globalAlpha = cl(this.msgT, 0, 1); this.text(this.msg, cx, H * .70, 21, 'center', '#fff', 'bold'); c.globalAlpha = 1; } this.mark -= dt; if (this.mark > 0) { const kill = this.banner && g.t - this.banner.t < .48; c.strokeStyle = kill ? GOLD : this.big ? RED : '#fff'; c.lineWidth = kill ? 3.4 : 2.4; const r = kill ? 14 + this.mark * 27 : this.big ? 16 : 10, x = nose.front ? nose.x : cx, y = nose.front ? nose.y : cy; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.line(x + i * r, y + j * r, x + i * (r + 8), y + j * (r + 8)); c.lineWidth = 1.6; }
     if (this.hint) this.text('Click to take the controls', cx, H * .62, 20, 'center', '#fff', 'bold'); this.stores(W, H, me, blink); if (first('binds')) this.text(`${first('binds')}  Keybinds`, 204, H - 10, 12, 'left', '#cfe3da'); this.radar(me, tg); this.over(cx, cy);
   }
   gauge(x, cy, spd, kt, CORNER) { // speed tape with the best-turn band marked
@@ -60,7 +134,25 @@ export class Hud {
     { const [a, b] = pt(CARRIER); c.strokeStyle = '#fff'; c.lineWidth = 1.5; this.line(a - 4, b, a + 4, b); this.line(a, b - 4, a, b + 4); } for (const e of this.g.jets.values()) if (e !== me && e.alive) { if (this.g.hostile(me, e) && (e.hid || this.g.low(e))) continue; const [a, b, far] = pt(e.fl.p), dy = e.fl.p.y - me.fl.p.y; c.globalAlpha = far ? .45 : 1; c.fillStyle = this.g.hostile(me, e) ? RED : BLU; const s = e === tg ? 6 : 4.5; c.beginPath(); if (dy > 500) { c.moveTo(a, b - s); c.lineTo(a + s, b + s * .8); c.lineTo(a - s, b + s * .8); } else if (dy < -500) { c.moveTo(a, b + s); c.lineTo(a + s, b - s * .8); c.lineTo(a - s, b - s * .8); } else c.rect(a - s * .7, b - s * .7, s * 1.4, s * 1.4); c.fill(); if (e === tg) { c.strokeStyle = '#fff'; c.beginPath(); c.arc(a, b, 9, 0, 7); c.stroke(); } } c.globalAlpha = 1; for (const m of this.g.missiles.values()) { const [a, b] = pt(m.p); c.fillStyle = m.tgt === me.id ? RED : '#fff'; c.fillRect(a - 1.5, b - 1.5, 3, 3); }
     c.fillStyle = G; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 4, y + 5); c.lineTo(x - 4, y + 5); c.fill();
   }
-  feed(W) { const g = this.g; let y = 34; const verb = { gun: 'gunned down', IR: 'shot down (AIM-9X)', RDR: 'shot down (AIM-120)', crash: 'drove into the ground', ram: 'rammed' }; for (const k of g.feed) { const t = g.t - k.t; if (t > 9) continue; this.c.globalAlpha = Math.min(1, 9 - t); const s = k.k === 'left' || k.k === 'joined' ? `${k.b} ${k.k}` : k.a && k.a !== k.b ? `${k.a} ${verb[k.k] || 'downed'} ${k.b}` : k.k === 'edge' ? `${k.b} left the battle` : `${k.b} crashed`; this.text(s, W - 22, y, 14, 'right', k.mine ? '#fff' : '#cfe3da', k.mine ? 'bold' : ''); y += 22; } this.c.globalAlpha = 1; }
+  feed(W) {
+    const c = this.c, g = this.g, width = Math.min(365, W * (g.me.alive ? .33 : .26));
+    let y = W < 1060 && g.me.alive ? 85 : 34;
+    c.save(); c.font = 'bold 13px B612, "Segoe UI", sans-serif';
+    for (const k of g.feed) {
+      const age = g.t - k.t;
+      if (age > 7 || y > this.H * .34) break;
+      const accent = k.down ? CORAL : k.mine ? GOLD : ICE;
+      const join = k.k === 'left' || k.k === 'joined';
+      const text = join ? `${k.b} ${k.k}` : [k.a, cause(k.k).toUpperCase(), k.b].filter(Boolean).join('   /   ');
+      const len = Math.min(width, c.measureText(text).width + 28), right = W - 20 + Math.max(0, 1 - age * 6) ** 2 * 27;
+      c.globalAlpha = Math.min(1, 7 - age);
+      c.fillStyle = 'rgba(3,16,29,.72)'; c.fillRect(right - len, y - 17, len, 24);
+      c.fillStyle = accent; c.fillRect(right - 3, y - 17, 3, 24);
+      c.textAlign = 'right'; c.fillStyle = k.mine ? accent : '#f2f8ff'; c.fillText(text, right - 13, y, len - 22);
+      y += 27;
+    }
+    c.restore();
+  }
   score(W) { const g = this.g, m = g.cfg; this.text(MODES[m.mode], 22, 32, 14, 'left', '#fff'); let l; if (m.mode === 'ffa') { l = [...g.jets.values()].sort((a, b) => b.kills - a.kills).slice(0, 4).map(e => [e.name, e.kills, e === g.me ? '#fff' : '#cfe3da']); if (!l.some(x => x[2] === '#fff')) l.push([g.me.name, g.me.kills, '#fff']); } else { const s = { A: 0, B: 0 }; for (const e of g.jets.values()) s[e.team] = (s[e.team] || 0) + e.kills; l = [[m.mode === 'coop' ? 'Your squad' : 'Blue' + (g.me.team === 'A' ? ' (you)' : ''), s.A, BLU], [m.mode === 'coop' ? 'AI pilots' : 'Red' + (g.me.team === 'B' ? ' (you)' : ''), s.B, RED]]; } l.forEach(([n, k, col], i) => { this.text(k, 40, 56 + i * 20, 14, 'right', col, 'bold'); this.text(n, 50, 56 + i * 20, 14, 'left', col); }); this.text(`First to ${m.limit}`, 22, 62 + l.length * 20, 12, 'left', '#cfe3da'); }
   over(cx, cy) { const m = this.g.cfg; if (!m.over) return; this.c.fillStyle = 'rgba(3,12,18,.6)'; this.c.fillRect(0, cy - 90, this.W, 130); this.text(`${m.win} ${/squad|pilots/.test(m.win) ? 'win' : 'wins'}`, cx, cy - 26, 44, 'center', '#fff', 'bold'); this.text('Next round starts in a few seconds', cx, cy + 12, 16, 'center', '#cfe3da'); }
 }
