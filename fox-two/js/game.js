@@ -22,6 +22,7 @@ export const CARRIER = new THREE.Vector3(13300, 20, -9000), LOWALT = 30, EDGE = 
 export const MODES = { ffa: 'Free for all', teams: 'Two teams', coop: 'Everyone vs AI' };
 const NAMES = ['Viper', 'Hawk', 'Reaper', 'Ghost', 'Talon', 'Saber', 'Cobra', 'Raptor'], SKILL = [{ g: .62, aim: .030, react: 1.7, flare: .35, lock: 1.9 }, { g: .82, aim: .015, react: 1.0, flare: .75, lock: 1.35 }, { g: 1, aim: .006, react: .5, flare: .95, lock: 1 }];
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), qa = new THREE.Quaternion(), cl = (x, l, h) => x < l ? l : x > h ? h : x, R = (x, k = 100) => Math.round(x * k) / k, DT = 1 / 120;
+const PLAYER_CANNON = { hitRadius: 1.02, damage: 1.02 };
 const fwd = (e, o) => o.set(0, 0, -1).applyQuaternion(e.fl.q);
 
 export class Game {
@@ -156,7 +157,13 @@ export class Game {
     }
     for (let i = this.bullets.length; i--;) { const s = this.bullets[i]; s.t += dt; a.copy(s.v).multiplyScalar(dt); let gone = s.t > 1.75;
       if (s.real && !gone) for (const o of this.jets.values()) if (o.alive && this.hostile(s.own, o) && o.fl.p.distanceToSquared(s.p) < 90000) { // segment against the airframe, in the target's frame
-        qa.copy(o.fl.q).invert(); b.subVectors(s.p, o.fl.p).applyQuaternion(qa); c.copy(a).addScaledVector(o.fl.v, -dt).applyQuaternion(qa); d.set(...o.fl.J.box); b.divide(d); c.divide(d); const u = cl(-b.dot(c) / Math.max(1e-6, c.lengthSq()), 0, 1); if (b.addScaledVector(c, u).lengthSq() < 1) { gone = true; (s.own.hits ||= new Map()).set(o.id, (s.own.hits.get(o.id) || 0) + s.own.fl.J.gun); this.fx.hit(b.copy(s.p).addScaledVector(a, u), o.fl.v); if (s.own === this.me) { audio.burst('hit'); this.hooks.hitmark?.(false); } break; } }
+        qa.copy(o.fl.q).invert(); b.subVectors(s.p, o.fl.p).applyQuaternion(qa); c.copy(a).addScaledVector(o.fl.v, -dt).applyQuaternion(qa); d.set(...o.fl.J.box);
+        const player = s.own === this.me;
+        if (player) d.multiplyScalar(PLAYER_CANNON.hitRadius);
+        b.divide(d); c.divide(d); const u = cl(-b.dot(c) / Math.max(1e-6, c.lengthSq()), 0, 1);
+        if (b.addScaledVector(c, u).lengthSq() < 1) {
+          const damage = player ? Math.round(s.own.fl.J.gun * PLAYER_CANNON.damage) : s.own.fl.J.gun;
+          gone = true; (s.own.hits ||= new Map()).set(o.id, (s.own.hits.get(o.id) || 0) + damage); this.fx.hit(b.copy(s.p).addScaledVector(a, u), o.fl.v); if (player) { audio.burst('hit'); this.hooks.hitmark?.(false); } break; } }
       s.p.add(a); s.v.y -= 9.81 * dt; s.v.multiplyScalar(1 - .16 * dt); if (!gone && s.p.y < 3100) { const g = groundAt(s.p.x, s.p.z); if (s.p.y < g) { gone = true; if (s.tr) { s.p.y = g; this.fx.put(g < 1 ? VAPOR : SMOKE, s.p, b.set(0, 14, 0), .7, .8, 4, g < 1 ? .8 : .3, g < 1 ? .85 : .26, g < 1 ? .9 : .2, .7); } } } if (gone) { this.bullets[i] = this.bullets.at(-1); this.bullets.pop(); } }
     this.hitT = (this.hitT || 0) - dt; if (this.hitT <= 0) { this.hitT = .1; for (const e of this.jets.values()) if (e.mine && e.hits?.size) { const h = e.hits; e.hits = null; for (const [id, dm] of h) this.emit('H', id, dm, 'gun', e.id); } }
     for (const m of [...this.missiles.values()]) { if (m.mine) { for (let i = 0; i < n && this.missiles.has(m.id); i++) this.stepMissile(m, h); } else { m.t += dt; m.p.addScaledVector(m.v, dt); m.p.addScaledVector(m.err, Math.min(1, dt * 8)); m.err.multiplyScalar(1 - Math.min(1, dt * 8)); if (now - m.rx > 1200) this.killMissile(m); } }
