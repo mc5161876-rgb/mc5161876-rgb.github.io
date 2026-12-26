@@ -165,7 +165,18 @@ for (const k of ['mode', 'bots', 'skill', 'limit']) {
 }
 const rules = () => { const c = game.cfg, w = $('mode').selectedOptions[0].textContent, n = c.bots; $('rules').textContent = `${w}, ${n || 'no'} computer pilot${n === 1 ? '' : 's'}, first to ${c.limit}`; };
 // the room opens as soon as the link is shown, so whoever made it leads the match even if a friend is flying first
-const go2 = s => { step = s; if (s === 'friends') { code ||= makeCode(); early ||= rtcNet(code); } else { early?.close(); early = null; } $('match').open = s === 'solo'; refreshMenu(); $('menu').scrollTop = 0; (s ? $('head') : $('name')).focus({ preventScroll: true }); };
+// Keep solo practice and friend matches independent when returning to the menu.
+const setups = {};
+const go2 = s => {
+  if (step) setups[step] = { ...game.cfg };
+  if (s) {
+    if (!setups.solo) {
+      setups.solo = { ...game.cfg };
+      setups.friends = { ...game.cfg, bots: 0 };
+    }
+    Object.assign(game.cfg, setups[s]);
+  }
+  step = s; if (s === 'friends') { code ||= makeCode(); early ||= rtcNet(code); } else { early?.close(); early = null; } $('match').open = s === 'solo'; refreshMenu(); $('menu').scrollTop = 0; (s ? $('head') : $('name')).focus({ preventScroll: true }); };
 function hideMenu() { cancelBind(); menuOpen = false; $('menu').hidden = true; document.activeElement?.blur(); }
 function tab(n) { cancelBind(); for (const b of $('tabs').children) { const on = b.dataset.tab === n; b.setAttribute('aria-selected', on); $('tab-' + b.dataset.tab).hidden = !on; } $('menu').dataset.tab = n; $('menu').scrollTop = 0; }
 function openMenu(t = 'play') { menuOpen = true; keys.clear(); $('board').hidden = true; $('menu').hidden = false; tab(t); if (locked()) document.exitPointerLock(); refreshMenu(); }
@@ -181,7 +192,7 @@ function refreshMenu() {
 }
 const nm = () => ($('name').value.trim() || 'Pilot ' + (Math.random() * 90 + 10 | 0)).slice(0, 16), go = n => { audio.start(); startWith(nm(), n); lock(); };
 $('friends').onclick = () => go2('friends'); $('solo').onclick = $('solo2').onclick = () => go2('solo'); $('back').onclick = () => go2('');
-const enter = (c, n = rtcNet(c)) => { try { history.replaceState(null, '', '#' + c); } catch {} early = null; go(n); };
+const enter = (c, n = rtcNet(c)) => { if (step !== 'friends') Object.assign(game.cfg, { mode: 'ffa', bots: 0 }); try { history.replaceState(null, '', '#' + c); } catch {} early = null; go(n); };
 setInterval(() => { if (!early) return; const k = early.links(); $('here').textContent = k ? `${k} ${k > 1 ? 'friends are' : 'friend is'} already flying in your room.` : early.status === 'online' ? 'Your room is open. Friends can join any time, even after you take off.' : early.note || 'Opening your room'; }, 500);
 $('start').onclick = () => step === 'friends' ? enter(code, early || undefined) : go(null); $('accept').onclick = () => enter(invited()); $('decline').onclick = () => { try { history.replaceState(null, '', location.pathname + location.search); } catch {} go2(''); }; addEventListener('hashchange', () => { if (state === 'menu') { step = ''; refreshMenu(); } });
 $('name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && state === 'menu') { e.preventDefault(); for (const k of ['accept', 'start', 'friends', 'fly']) if ($(k).offsetParent) { $(k).click(); break; } } }; $('code').onkeydown = e => { if (e.key === 'Enter') $('join').click(); };
