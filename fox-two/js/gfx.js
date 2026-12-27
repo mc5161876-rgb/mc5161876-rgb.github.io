@@ -1,6 +1,6 @@
 // Rendering pipeline: physically based sky, volumetric clouds, HDR bloom and filmic grading.
 import * as THREE from 'three';
-import { SUN, HALF, LN, lit, rng } from './world.js';
+import { SUN, HALF } from './world.js';
 
 export const CLOUD_BASE = 2750, CLOUD_TOP = 5000;
 export const U = { // uniforms shared by every material
@@ -36,29 +36,14 @@ float cloudShade(vec3 p){ vec2 q=p.xz+uSun.xz*(${CLOUD_BASE + 300}.-p.y)/uSun.y;
 `;
 const FSV = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 
-function periodicFbm(size, base, oct, seed) { // tiling value from periodic gradient noise
-  const r = rng(seed), out = new Float32Array(size * size);
-  let amp = 0.5, f = base;
-  for (let o = 0; o < oct && f <= size / 2; o++, f *= 2, amp *= 0.5) {
-    const g = new Float32Array(f * f * 2); for (let i = 0; i < f * f; i++) { const a = r() * 6.2831853; g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a); }
-    for (let y = 0; y < size; y++) { const v = y * f / size, yi = v | 0, fy = v - yi, sy = fy * fy * (3 - 2 * fy);
-      for (let x = 0; x < size; x++) { const u = x * f / size, xi = u | 0, fx = u - xi, sx = fx * fx * (3 - 2 * fx);
-        const D = (i, j, a, b) => { const k = (((yi + j) % f) * f + (xi + i) % f) * 2; return g[k] * a + g[k + 1] * b; };
-        const a = D(0, 0, fx, fy), b = D(1, 0, fx - 1, fy), c = D(0, 1, fx, fy - 1), d = D(1, 1, fx - 1, fy - 1);
-        out[y * size + x] += amp * 1.5 * (a + (b - a) * sx + (c + (d - c) * sx - a - (b - a) * sx) * sy); } }
-  }
-  return out;
-}
-export function makeDetail() { // r: height, g/b: slope, a: second noise
-  const S = 512, a = periodicFbm(S, 6, 7, 11), b = periodicFbm(S, 9, 6, 77), d = new Uint8Array(S * S * 4), c = v => Math.max(0, Math.min(255, v * 255));
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = y * S + x, dx = a[y * S + (x + 1) % S] - a[y * S + (x + S - 1) % S], dy = a[((y + 1) % S) * S + x] - a[((y + S - 1) % S) * S + x];
-    d[k * 4] = c(a[k] * 0.9 + 0.5); d[k * 4 + 1] = c(dx * 5 + 0.5); d[k * 4 + 2] = c(dy * 5 + 0.5); d[k * 4 + 3] = c(b[k] * 0.9 + 0.5); }
+export let weather;
+function makeDetail(d) {
+  const S = 512;
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-export let weather; // the same map for the processor, so clouds.js can hide jets where the clouds are drawn
-function makeWeather() { // r: cloud cover, g: how tall the clouds grow, b: valley mist, a: high overcast
-  const S = 512, a = periodicFbm(S, 7, 6, 5), b = periodicFbm(S, 2, 3, 8), c = periodicFbm(S, 5, 4, 21), e = periodicFbm(S, 3, 6, 34), d = new Uint8Array(S * S * 4), q = v => Math.max(0, Math.min(255, v * 255));
-  for (let i = 0; i < S * S; i++) { d[i * 4] = q(.50 + a[i] * .72 + b[i] * .50); d[i * 4 + 1] = q(.5 + b[i] * .9 + a[i] * .6); d[i * 4 + 2] = q(.5 + c[i] * 1.1); d[i * 4 + 3] = q(.52 + e[i] * 1.05); } weather = d;
+function makeWeather(d) {
+  weather = d;
+  const S = 512;
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const NOISE3 = /* glsl */`precision highp float; precision highp int; varying vec2 vUv; uniform float uZ;
@@ -134,14 +119,14 @@ void main(){
   gl_FragColor=vec4(col,tr); oDist=vec4(ws>.02?cd:min(min(sd,24000.),t1>0.?max(t0,9000.):24000.),sd,0.,1.);
 }`;
 const TEMPORAL_FRAG = /* glsl */`
-precision highp float; layout(location=1) out highp vec4 oDist; varying vec2 vUv;
+precision highp float; varying vec2 vUv;
 uniform sampler2D tCur,tCurD,tHist; uniform mat4 uInvPV,uPrevPV; uniform vec3 uCam; uniform vec2 uCRes; uniform float uReset;
 void main(){
   vec4 c=texture2D(tCur,vUv), D=texture2D(tCurD,vUv), lo=c, hi=c; vec2 e=1./uCRes;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec4 s=texture2D(tCur,vUv+vec2(x,y)*e); lo=min(lo,s); hi=max(hi,s); }
   vec4 w=uInvPV*vec4(vUv*2.-1.,1.,1.); vec3 p=uCam+normalize(w.xyz/w.w-uCam)*D.x; vec4 q=uPrevPV*vec4(p,1.); vec2 h=q.xy/q.w*.5+.5;
   vec4 o=c; if(uReset<.5&&q.w>0.&&all(greaterThan(h,vec2(0)))&&all(lessThan(h,vec2(1)))){ vec4 g=(hi-lo)*.25; o=mix(clamp(texture2D(tHist,h),lo-g,hi+g),c,.12); }
-  gl_FragColor=o; oDist=D;
+  gl_FragColor=o;
 }`;
 const SAFE = /* glsl */`precision highp float; vec3 safe(vec3 c){ uvec3 b=floatBitsToUint(c)&uvec3(0x7f800000u); return b.x==0x7f800000u||b.y==0x7f800000u||b.z==0x7f800000u?vec3(0.):clamp(c,0.,400.); } // one broken pixel must never spread
 `;
@@ -195,24 +180,59 @@ void main(){
 }`;
 const STREAK_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform sampler2D t; uniform float px,first; void main(){ vec3 c=vec3(0); float W=0.; for(int i=-7;i<=7;i++){ float w=exp(-float(i*i)*.045); vec3 s=texture2D(t,vUv+vec2(float(i)*px,0.)).rgb; if(first>.5) s=max(s-vec3(9.),0.)*min(1.,60./(1.+dot(s,vec3(.33)))); c+=s*w; W+=w; } gl_FragColor=vec4(c/W,1.); }`;
 
+// All game WebPs are opaque and upright. For optional detail, split the large
+// transfer across frames and expose the texture only after the last mip is ready.
+export async function loadTexture(url, settings, renderer) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(url + ' ' + response.status);
+  const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const tex = Object.assign(new THREE.Texture(image), { flipY: false, anisotropy: 8, ...settings });
+  tex.needsUpdate = true;
+  const { width, height } = image, rows = 128;
+  if (!renderer || width * height < 2e6 || height % rows || typeof OffscreenCanvas === 'undefined') return tex;
+  const strip = new OffscreenCanvas(width, rows).getContext('2d', { alpha: false, willReadFrequently: true });
+  if (!strip) return tex;
+  const source = new THREE.DataTexture(null, width, rows), pos = new THREE.Vector2();
+  tex.source.dataReady = tex.mipmapsAutoUpdate = false;
+  renderer.initTexture(tex);
+  tex.source.dataReady = true;
+  for (let y = 0; y < height; y += rows) {
+    await new Promise(requestAnimationFrame);
+    strip.drawImage(image, 0, y, width, rows, 0, 0, width, rows);
+    source.image.data = new Uint8Array(strip.getImageData(0, 0, width, rows).data.buffer);
+    tex.mipmapsAutoUpdate = y + rows === height;
+    renderer.copyTextureToTexture(source, tex, null, pos.set(0, y));
+  }
+  image.close();
+  return tex;
+}
+
 export class Gfx {
-  constructor(canvas) {
+  constructor(canvas, fields) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
     if (!r.capabilities.isWebGL2) throw new Error('WebGL 2 is required');
-    r.getContext().getExtension('EXT_color_buffer_float'); r.getContext().getExtension('OES_texture_float_linear');
+    const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw Error('WebGL float buffers are required');
+    gl.getExtension('OES_texture_float_linear');
+    // Rasterisers without a GPU can spend seconds building a single volume texture.
+    this.software = /swiftshader|llvmpipe|softpipe|software rasterizer|\bwarp\b|microsoft basic (render|display)/i.test(dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
+    this.compact = this.software || navigator.deviceMemory <= 4 || r.capabilities.maxTextureSize < 8192;
+    const samples = format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES);
+    const color = samples(gl.RGBA16F), depth = samples(gl.DEPTH_COMPONENT24);
+    this.msaa = Array.from(color).filter(n => depth.includes(n));
+    const noise = this.software ? 40 : 128, skySize = this.software ? 128 : 512;
     r.autoClear = false; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.fx = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(62, 1, 1, 120000);
     this.camera.rotation.order = 'YXZ'; this.near = 0;
     this.qs = new THREE.Scene(); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs.add(this.quad);
     const mat = (f, u, x = {}) => new THREE.ShaderMaterial({ vertexShader: FSV, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, ...x }); this.mat = mat;
-    U.tWeather.value = makeWeather(); U.tDetail.value = makeDetail();
-    const lt = new THREE.DataTexture(Uint16Array.from(lit, THREE.DataUtils.toHalfFloat), LN, LN, THREE.RedFormat, THREE.HalfFloatType); lt.magFilter = lt.minFilter = THREE.LinearFilter; lt.wrapS = lt.wrapT = THREE.MirroredRepeatWrapping; lt.needsUpdate = true; U.tLit.value = lt;
-    const n3 = this.n3 = new THREE.WebGL3DRenderTarget(128, 128, 128, { depthBuffer: false }); n3.texture.wrapS = n3.texture.wrapT = n3.texture.wrapR = THREE.RepeatWrapping; n3.texture.magFilter = n3.texture.minFilter = THREE.LinearFilter;
-    { const m = mat(NOISE3, { uZ: { value: 0 } }); this.quad.material = m; for (let i = 0; i < 128; i++) { m.uniforms.uZ.value = (i + .5) / 128; r.setRenderTarget(n3, i); r.render(this.qs, this.qc); } r.setRenderTarget(null); }
+    U.tWeather.value = makeWeather(fields.weather); U.tDetail.value = makeDetail(fields.detail);
+    const n3 = this.n3 = new THREE.WebGL3DRenderTarget(noise, noise, noise, { depthBuffer: false }); n3.texture.wrapS = n3.texture.wrapT = n3.texture.wrapR = THREE.RepeatWrapping; n3.texture.magFilter = n3.texture.minFilter = THREE.LinearFilter;
+    { const m = mat(NOISE3, { uZ: { value: 0 } }); this.quad.material = m; for (let i = 0; i < noise; i++) { m.uniforms.uZ.value = (i + .5) / noise; r.setRenderTarget(n3, i); r.render(this.qs, this.qc); } r.setRenderTarget(null); m.dispose(); }
     this.scale = 1; this.frame = 0; this.prevPV = new THREE.Matrix4(); this.pv = new THREE.Matrix4(); this.ipv = new THREE.Matrix4();
-    this.skyRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false }); this.skyRT.texture.wrapS = THREE.RepeatWrapping;
-    this.pass(mat(SKY_FRAG, pick('uSun')), this.skyRT); U.tSky.value = this.skyRT.texture;
+    this.skyRT = new THREE.WebGLRenderTarget(skySize, skySize, { type: THREE.HalfFloatType, depthBuffer: false }); this.skyRT.texture.wrapS = THREE.RepeatWrapping;
+    const skyMat = mat(SKY_FRAG, pick('uSun')); this.pass(skyMat, this.skyRT); skyMat.dispose(); U.tSky.value = this.skyRT.texture;
     this.cloudU = { ...pick('uTime', 'uSun', 'uSunCol', 'uCam', 'tSky', 'tWeather', 'tDepth', 'tLit', 'tDetail', 'uNF'), tNoise: { value: n3.texture }, uInvPV: { value: this.ipv }, uFwd: { value: new THREE.Vector3() }, uFrame: { value: 0 }, uCRes: { value: new THREE.Vector2() } };
     this.cloudM = mat(COMMON + CLOUD_FRAG, this.cloudU, { defines: { STEPS: 80, SMIN: '45.', SGROW: '.034', FSTEPS: 20, HALFW: HALF + '.', MISTK: '4.2e-4' } });
     this.tempM = mat(TEMPORAL_FRAG, { tCur: { value: null }, tCurD: { value: null }, tHist: { value: null }, uInvPV: { value: this.ipv }, uPrevPV: { value: this.prevPV }, uCam: U.uCam, uCRes: this.cloudU.uCRes, uReset: { value: 1 } });
@@ -235,41 +255,53 @@ export class Gfx {
     // image-based lighting for metal and glass: the same sky and overcast over dark ridges and snow
     const env = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(10, 64, 40), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: pick('uTime', 'uSun', 'uSunCol', 'uCam', 'tSky', 'tWeather', 'tDetail'), vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: COMMON + `varying vec3 d; uniform sampler2D tDetail; ${HIGH} void main(){ vec3 v=normalize(d); vec3 c=skyAt(vec3(v.x,max(v.y,.01),v.z)); vec4 h=high(vec3(v.x,max(v.y,.02),v.z),vec3(0.,1800.,0.)); c=c*h.a+h.rgb; float cu=smoothstep(.03,.12,v.y)*smoothstep(.52,.66,texture2D(tWeather,v.xz/(abs(v.y)+.3)*.16+.2).r); c=mix(c,uSunCol*.085+skyAt(vec3(0,1,0))*.3,cu*.8);
-        float az=atan(v.z,v.x), rg=.02+.075*texture2D(tDetail,vec2(az*.35,.2)).r+.05*texture2D(tDetail,vec2(az*1.4,.7)).r-.03; float g=smoothstep(rg+.012,rg-.012,v.y); vec2 q=v.xz/(abs(v.y)+.06); float sn=smoothstep(.45,.62,texture2D(tDetail,q*.21).r); vec3 gr=mix(vec3(.045,.05,.045),vec3(.62,.66,.72),sn*.75)*(uSunCol*.10+skyAt(vec3(0,1,0))*.7); gr=mix(skyAt(vec3(v.x,.05,v.z))*.75,gr,smoothstep(.0,.35,-v.y)*.8+.2); c=mix(c,gr,g); gl_FragColor=vec4(c,1.); }` }));
-    env.add(dome); U.uTime.value = 1; const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(env, 0, 0.1, 100, { size: 512 }).texture; pm.dispose();
-    const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.84, 0.66), 14.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -13; sc.right = sc.top = 13; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.022; sun.shadow.radius = 1.6;
+        float az=atan(v.z,v.x), rg=.02+.075*texture2D(tDetail,vec2(az*.35,.2)).r+.05*texture2D(tDetail,vec2(az*1.4,.7)).r-.03; float g=1.-smoothstep(rg-.012,rg+.012,v.y); vec2 q=v.xz/(abs(v.y)+.06); float sn=smoothstep(.45,.62,texture2D(tDetail,q*.21).r); vec3 gr=mix(vec3(.045,.05,.045),vec3(.62,.66,.72),sn*.75)*(uSunCol*.10+skyAt(vec3(0,1,0))*.7); gr=mix(skyAt(vec3(v.x,.05,v.z))*.75,gr,smoothstep(.0,.35,-v.y)*.8+.2); c=mix(c,gr,g); gl_FragColor=vec4(c,1.); }` }));
+    env.add(dome); U.uTime.value = 1; const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(env, 0, 0.1, 100, { size: this.software ? 64 : 256 }).texture; pm.dispose(); dome.geometry.dispose(); dome.material.dispose();
+    const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.84, 0.66), 14.5); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.software ? 512 : 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -13; sc.right = sc.top = 13; sc.near = 1; sc.far = 120; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.022; sun.shadow.radius = 1.6;
     this.scene.add(sun, sun.target);
-    this.setQuality('high');
+
   }
   setQuality(q) {
     this.q = q; const o = { low: { px: 1, msaa: 0, cs: 0.33, st: 44, sm: '90.', sg: '.070', fs: 12, grid: 0 }, medium: { px: 1, msaa: 2, cs: 0.42, st: 64, sm: '62.', sg: '.046', fs: 16, grid: 1 }, high: { px: 1.5, msaa: 4, cs: 0.5, st: 96, sm: '42.', sg: '.030', fs: 22, grid: 2 }, ultra: { px: 2, msaa: 4, cs: 0.5, st: 140, sm: '30.', sg: '.020', fs: 32, grid: 2 } }[q];
+    this.fast = this.software && q === 'low';
+    this.r.shadowMap.enabled = !this.fast;
+    if (this.fast) Object.assign(o, { cs: .25, st: 18, sm: '180.', sg: '.15', fs: 6 });
+    // Request only a supported sample count. Some drivers round 2 up to 4.
+    o.msaa = Math.max(0, ...this.msaa.filter(n => n <= o.msaa));
     this.o = o; Object.assign(this.cloudM.defines, { STEPS: o.st, SMIN: o.sm, SGROW: o.sg, FSTEPS: o.fs }); this.cloudM.needsUpdate = true; this.w = 0;
   }
   resize() {
-    const cw = innerWidth, ch = innerHeight, pr = Math.min(devicePixelRatio || 1, this.o.px) * this.scale, w = Math.max(2, Math.round(cw * pr)), h = Math.max(2, Math.round(ch * pr));
-    if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false);
+    const cw = Math.max(innerWidth, 1), ch = Math.max(innerHeight, 1);
+    // Cap automatic resolution before allocating the HDR and history buffers on HiDPI screens.
+    const cap = this.fast ? 175000 : this.software ? 1048576 : this.compact ? 1500000
+      : this.auto ? 2304000 : this.q === 'ultra' ? 8388608 : 4194304;
+    const pr = Math.min(devicePixelRatio || 1, this.o.px, Math.sqrt(cap / (cw * ch)), this.r.capabilities.maxTextureSize / Math.max(cw, ch)) * this.scale;
+    const w = Math.max(32, Math.round(cw * pr)), h = Math.max(32, Math.round(ch * pr));
+    if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setSize(w, h, false);
     for (const t of [this.rt, this.comp, this.mb, this.ldr, this.cl, this.h0, this.h1, this.s0, this.s1, ...(this.bl || [])]) t?.dispose();
     const HF = { type: THREE.HalfFloatType, depthBuffer: false }, RT = (w, h, o = HF) => new THREE.WebGLRenderTarget(w, h, o);
     this.rt = RT(w, h, { type: THREE.HalfFloatType, samples: this.o.msaa }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.comp = RT(w, h); this.mb = RT(w, h); this.ldr = RT(w, h, { depthBuffer: false });
     const cw2 = Math.round(w * this.o.cs), ch2 = Math.round(h * this.o.cs), M = { ...HF, count: 2 };
-    this.cl = RT(cw2, ch2, M); this.h0 = RT(cw2, ch2, M); this.h1 = RT(cw2, ch2, M);
-    for (const t of [this.cl, this.h0, this.h1]) { t.textures[1].type = THREE.FloatType; t.textures[1].minFilter = t.textures[1].magFilter = THREE.NearestFilter; }
+    // Only cloud colour has a history. Read distances from this frame's two-channel target.
+    this.cl = RT(cw2, ch2, M); this.h0 = RT(cw2, ch2); this.h1 = RT(cw2, ch2);
+    Object.assign(this.cl.textures[1], { format: THREE.RGFormat, type: THREE.FloatType,
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.bl = []; for (let i = 1, a = w >> 1, b = h >> 1; i <= 7 && b > 4; i++, a >>= 1, b >>= 1) this.bl.push(RT(a, b)); this.s0 = RT(w >> 3, h >> 3); this.s1 = RT(w >> 3, h >> 3);
-    this.cloudU.uCRes.value.set(cw2, ch2); U.uRes.value.set(w, h); this.tempM.uniforms.uReset.value = 1; this.camera.aspect = w / h; this.cut = 2;
+    this.cloudU.uCRes.value.set(cw2, ch2); U.uRes.value.set(w, h); this.tempM.uniforms.uReset.value = 1; this.camera.aspect = cw / ch; this.cut = 2;
   }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); }
   reset() { this.tempM.uniforms.uReset.value = 1; this.cut = Math.max(this.cut || 0, 1); } // the view jumped, so forget the last frame
   render(dt = 1 / 60) {
-    const r = this.r, c = this.camera; this.resize(); this.frame++;
-    c.updateProjectionMatrix(); c.updateMatrixWorld(); U.uCam.value.copy(c.position); U.uNF.value.set(c.near, c.far);
+    const r = this.r, c = this.camera; this.frame++;
+    U.uCam.value.copy(c.position); U.uNF.value.set(c.near, c.far);
     this.pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.ipv.copy(this.pv).invert();
     c.layers.set(0); r.info.reset(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c);
     U.tDepth.value = this.rt.depthTexture; U.uClouds.value = this.noClouds ? 0 : 1;
     if (!this.noClouds) {
       c.getWorldDirection(this.cloudU.uFwd.value); this.cloudU.uFrame.value = this.frame % 64; this.pass(this.cloudM, this.cl);
-      const t = this.tempM.uniforms; t.tCur.value = this.cl.textures[0]; t.tCurD.value = this.cl.textures[1]; t.tHist.value = this.h0.textures[0]; this.pass(this.tempM, this.h1); t.uReset.value = 0; [this.h0, this.h1] = [this.h1, this.h0];
-      U.tCloud.value = this.h0.textures[0]; U.tCloudD.value = this.h0.textures[1];
+      const t = this.tempM.uniforms; t.tCur.value = this.cl.textures[0]; t.tCurD.value = this.cl.textures[1]; t.tHist.value = this.h0.texture; this.pass(this.tempM, this.h1); t.uReset.value = 0; [this.h0, this.h1] = [this.h1, this.h0];
+      U.tCloud.value = this.h0.texture; U.tCloudD.value = this.cl.textures[1];
     }
     this.compM.uniforms.tScene.value = this.rt.texture; this.pass(this.compM, this.comp);
     const fx = (layer, to) => { c.layers.set(layer); r.setRenderTarget(to); r.shadowMap.autoUpdate = false; r.render(this.fx, c); r.shadowMap.autoUpdate = true; }; fx(0, this.comp);

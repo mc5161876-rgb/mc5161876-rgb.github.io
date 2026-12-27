@@ -3,7 +3,8 @@ let C, M, noiseB, eng, tone, on = false, vol = .8;
 const now = () => C.currentTime;
 export const audio = {
   start() {
-    if (C) { C.resume(); return; } try { C = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } on = true;
+    if (!vol) return;
+    if (C) { on = true; M.gain.value = vol; C.resume(); return; } try { C = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } on = true;
     const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 6; M = C.createGain(); M.gain.value = vol; M.connect(cp).connect(C.destination);
     noiseB = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); const d = noiseB.getChannelData(0); let b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b = b * .97 + w * .03; d[i] = w * .35 + b * 3; }
     const loop = (type, f, q, g) => { const s = C.createBufferSource(); s.buffer = noiseB; s.loop = true; s.start(0, Math.random() * 2); const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const a = C.createGain(); a.gain.value = g; s.connect(fl).connect(a).connect(M); return { s, f: fl.frequency, g: a.gain }; };
@@ -12,7 +13,15 @@ export const audio = {
     const lfo = C.createOscillator(), lg = C.createGain(), ga = C.createGain(); lfo.type = 'sawtooth'; lfo.frequency.value = 66; eng.rat = C.createGain(); eng.rat.gain.value = 0; ga.gain.value = .5; const gs = C.createBufferSource(); gs.buffer = noiseB; gs.loop = true; gs.start(); const gf = C.createBiquadFilter(); gf.type = 'lowpass'; gf.frequency.value = 1500; lfo.connect(lg).connect(ga.gain); lg.gain.value = .5; lfo.start(); gs.connect(gf).connect(ga).connect(eng.rat).connect(M);
     tone = { growl: osc('sawtooth', 210, 0), lock: osc('sine', 1450, 0), warn: osc('square', 1050, 0) };
   },
-  volume(v) { vol = v; if (M) M.gain.value = v; },
+  quiet() {
+    if (!on) return;
+    M.gain.value = 0;
+    this.engine({ thr: 0, ab: 0, speed: 0, fly: 0, flyRate: 1, dead: true });
+    this.tones({ seek: 0 });
+    on = false;
+    window.speechSynthesis?.cancel();
+  },
+  volume(v) { vol = v; if (on) M.gain.value = v; },
   engine(o) { // {thr, ab, speed, inside, fly, flyRate, gun, dead}
     if (!on) return; const t = now(), s = (p, v, k = .08) => p.setTargetAtTime(v, t, k), a = o.dead ? 0 : 1, k = o.inside ? .55 : 1;
     s(eng.low.g, a * (.22 + o.thr * .25 + o.ab * .5) * (o.inside ? 1 : .9)); s(eng.low.f, 110 + o.thr * 90 + o.ab * 60); s(eng.roar.g, a * k * (.05 + o.thr * .14 + o.ab * .42)); s(eng.roar.f, 300 + o.thr * 260 + o.ab * 120);

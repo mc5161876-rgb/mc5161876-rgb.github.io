@@ -6,10 +6,46 @@
 <meta name="claude:search" content="Fox Two is a multiplayer fighter jet dogfighting game in 3D. Players pick an F-22, F-16, F-14, A-10 or Su-57, each with its own speed, turning, toughness and weapons, and fly between snowy mountains and fjords, lock on with heat-seeking and radar missiles, fire a rotary cannon and drop flares, against friends or AI pilots. Realistic sky, volumetric clouds and flight physics; similar to the jet combat in Battlefield or Ace Combat.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="preload" as="image" href="assets/menu/poster.webp">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=Saira+Condensed:wght@600;700&display=swap">
+<link rel="icon" type="image/webp" href="assets/menu/raptor.webp">
+<script>
+{
+  // Keep imports and early requests identical. WebKit can retain a failed module
+  // preload across a reload, so a deliberate retry gets fresh module URLs.
+  const url = new URL(location.href);
+  const version = '?v=14' + (url.searchParams.has('_retry') ? '-' + Date.now() : '');
+  if (url.searchParams.has('_retry')) {
+    url.searchParams.delete('_retry');
+    history.replaceState(null, '', url);
+  }
+  const modules = ['menu', 'jets', 'binds', 'letters', 'net', 'audio', 'main', 'three', 'world',
+    'gfx', 'terrain', 'fx', 'game', 'jet', 'flight', 'hud', 'carrier', 'clouds', 'cockpit'];
+  const imports = {};
+  for (const name of modules) {
+    const file = name === 'three' ? './vendor/three.module.js' : './js/' + name + '.js';
+    imports[name === 'three' ? name : file] = file + version;
+  }
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports });
+  document.head.append(map);
+  for (const href of Object.values(imports)) {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = href;
+    document.head.append(link);
+  }
+  for (const asset of ['approach.bin', 'approach.webp', 'jets/lod.bin']) {
+    const link = document.createElement('link');
+    link.rel = 'preload'; link.as = 'fetch'; link.crossOrigin = 'anonymous';
+    link.href = 'assets/' + asset;
+    document.head.append(link);
+  }
+}
+</script>
 <style>
+@font-face{font-family:B612;src:url(assets/fonts/b612.woff2) format("woff2");font-display:swap}
+@font-face{font-family:B612;src:url(assets/fonts/b612-bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Saira Condensed";src:url(assets/fonts/saira-condensed-bold.woff2) format("woff2");font-weight:700;font-display:swap}
 :root{color-scheme:dark;--ink:#f3f7f6;--dim:#b9cbd2;--sea:#0a2230;--line:#ffffff2e;--hot:#ff6a3d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -17,19 +53,25 @@ body{margin:0;overflow:hidden;background:#12384d;color:var(--ink);font:16px/1.5 
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 [hidden]{display:none!important}
 #hud{cursor:crosshair}
-#load{position:fixed;inset:0;z-index:5;display:grid;align-content:end;gap:16px;padding:clamp(24px,5vw,72px);background:#0a2230 url(assets/menu/poster.webp) center/cover;transition:opacity .9s ease,visibility .9s}
-#load::before{content:"";position:absolute;inset:0;background:linear-gradient(#061a2600 25%,#061a26e6)}
-#load>*{position:relative}
-#load h1{width:min(760px,82vw)}
-#load p{max-width:58ch}#load .invited{color:var(--ink);font-size:20px}
-body[data-state] #load{opacity:0;visibility:hidden;pointer-events:none}body:not([data-state]) #menu{visibility:hidden}
+body:not(.rendered){background:#0a2230 url(assets/menu/poster.webp) center / cover no-repeat}
+body:not([data-state]) #menu,.launching #menu{visibility:hidden}
+#load{position:fixed;z-index:5;right:3.4vw;top:3.6vh;max-width:92vw;width:245px;display:grid;gap:7px;padding:10px 14px;background:#041825c7;font-size:14px}
+#step{color:var(--ink)}
+#cancel,#brief{display:none}
+.launching #load,#load:has(#retry:not([hidden])){inset:0;background:linear-gradient(90deg,#061a26dd,transparent),linear-gradient(transparent 20%,#061a26ed);width:100%;max-width:none;align-content:end;padding:6vw;gap:18px;font-size:16px}
+.launching #brief,.launching #cancel{display:block}
+#load>*{width:min(520px,100%)}
+#brief h2{font:700 44px/1.15 "Saira Condensed",sans-serif;margin:0 0 12px}
+#brief p{color:var(--ink);line-height:1.9}
+#retry,#cancel{width:auto;justify-self:start}
+@media(max-width:1030px){body:not(.launching) #load:has(#retry[hidden]){top:0;right:0;left:0;width:100%;max-width:none;padding:0}body:not(.launching) #load:has(#retry[hidden]) #step{position:absolute;clip-path:inset(100%)}}
 h1{margin:0;line-height:0}h1 svg{display:block;width:100%;height:auto;overflow:hidden}
-.track{width:min(760px,82vw);height:6px;background:#ffffff33}
+.track{height:4px;background:#ffffff33}
 #bar{height:100%;width:0;background:var(--hot)}
 #menu{position:fixed;inset:0;overflow:auto;z-index:4;background:linear-gradient(90deg,#061a26d9,#061a2600 48%),linear-gradient(#061a2699,#061a2600 18%,#061a2600 50%,#061a26b3 74%,#061a26e6)}
 #menu[data-tab=controls],#menu[data-tab=settings],#menu[data-tab=how]{background:linear-gradient(90deg,#061a26f0 0,#061a26e0 620px,#061a2640 920px)}
 [data-state=play] #menu[data-tab=play]{background:#061a26c4}
-.panel{min-height:100%;padding:clamp(18px,3.6vh,36px) clamp(18px,3.4vw,52px);display:grid;grid-template-rows:auto 1fr;gap:clamp(18px,4vh,40px)}
+.panel{min-height:100%;padding:clamp(18px,3.6vh,36px) clamp(18px,3.4vw,52px);display:grid;grid-template-rows:auto 1fr;gap:clamp(16px,3vh,30px)}
 p{margin:0;color:var(--dim)}
 button,input,select{font:inherit;color:inherit;border-radius:0;min-height:44px}
 button{border:1px solid var(--line);background:#0b2938b3;padding:8px 18px;cursor:pointer}
@@ -46,6 +88,8 @@ input::placeholder{color:#8fa7b1}
 select option{background:#0a2230}
 label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick .big{padding:10px 4px 10px 12px}.quick b{font-size:22px}.quick span{font-size:13px}
 .row{display:flex;gap:8px}.row>:first-child{flex:1}
 .check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--hot)}
 .stack{display:grid;gap:10px;align-content:start}
@@ -79,9 +123,10 @@ fieldset#rail{border:0;margin:0;padding:0;min-width:0}
 .jet{position:relative;display:block;padding:8px 12px 10px;background:#0b2938b3;cursor:pointer;line-height:1.3;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);border-bottom:4px solid #ffffff2e}
 .jet b{display:block;font:700 26px/1.1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink)}.jet span{font-size:13px}
 .jet img{display:block;width:100%;height:auto;aspect-ratio:2.4;transition:transform .25s ease;opacity:.72}
-.jet input{position:absolute;opacity:0;inset:0;min-height:0}
+.jet input{position:absolute;opacity:0;inset:0;min-height:0;z-index:1;cursor:pointer;margin:0}
 .jet:hover{background:#1d4558cc}.jet:hover img{opacity:1}
 .jet:has(:checked){background:#f3f7f62e;border-bottom-color:var(--hot);color:var(--ink)}.jet:has(:checked) img{opacity:1;transform:scale(1.06)}
+.jet:has(:checked)::after{content:"✓";position:absolute;left:7px;top:4px;color:#fff;font-size:15px;line-height:1;font-weight:700;text-shadow:0 1px 3px #061a26}
 .jet:has(:focus-visible){outline:2px solid #fff;outline-offset:-5px}
 dl#jetstats{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:14px;text-shadow:0 1px 6px #061a26}
 dt{font-weight:400;white-space:nowrap}dd{margin:0}
@@ -107,7 +152,13 @@ a{color:#9fd4ff}
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="hud"></canvas>
-<div id="load"><p class="invited" id="invited" hidden></p><h1 data-logo="Fox Two">Fox Two</h1><div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p><p>“Fox two” is what a pilot calls over the radio when they fire a heat-seeking missile.</p></div>
+<div id="load">
+  <div id="brief"><h2 id="sortie">Preparing for flight</h2><p id="flight-tip">Roll with <kbd data-bind="rollL"></kbd> and <kbd data-bind="rollR"></kbd>. Pull up with <kbd data-bind="up"></kbd>. Tap <kbd data-bind="fire"></kbd> at LOCKED to launch a missile. Hold it for cannon fire. Use <kbd data-bind="flares"></kbd> for flares.</p>
+  <p id="run-tip" hidden>Steer with <kbd data-bind="yawL"></kbd> and <kbd data-bind="yawR"></kbd>. Clear all eight gates below 300 feet for a personal best. Each miss adds five seconds. Press <kbd data-bind="retry"></kbd> to retry.</p></div>
+  <div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p>
+  <button class="go" id="retry" hidden>Retry</button><button class="plain" id="cancel">Cancel (Esc)</button>
+</div>
+<noscript>Enable JavaScript to play Fox Two.</noscript>
 <div id="net" role="status"></div>
 <div id="board" hidden><table><thead><tr><th>Pilot</th><th>Jet</th><th></th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
 <main id="menu" data-tab="play"><div class="panel">
@@ -123,7 +174,11 @@ a{color:#9fd4ff}
     <section id="lobby" class="stack">
       <div id="rtc" class="stack" hidden>
         <button class="big go" id="friends"><b>Play with friends</b><span>No bots by default · Get an invite link</span></button>
-        <button class="big" id="solo"><b>Play alone</b><span>Dogfight computer pilots</span></button>
+        <button class="big" id="solo"><b>Play alone</b><span>Fight AI pilots or practice solo</span></button>
+        <div class="quick">
+          <button class="big" id="duel"><b>Quick duel</b><span>1 vs 1 · First to 3</span></button>
+          <button class="big" id="run"><b>Fjord run</b><span>8 gates · Beat the clock</span></button>
+        </div>
         <div class="row"><input id="code" maxlength="5" placeholder="Got a room code?" aria-label="Room code" autocomplete="off"><button id="join">Join</button></div>
       </div>
       <div id="guest" class="stack" hidden>
@@ -132,7 +187,7 @@ a{color:#9fd4ff}
       </div>
       <div id="roomplay" class="stack" hidden>
         <button class="big go" id="fly"><b>Fly</b><span>With everyone who has this page open</span></button>
-        <button class="big" id="solo2"><b>Play alone</b><span>Dogfight computer pilots</span></button>
+        <button class="big" id="solo2"><b>Play alone</b><span>Fight AI pilots or practice solo</span></button>
       </div>
     </section>
     <div id="invite" class="stack" hidden><p>Send this link to your friends. It puts them in your room, <b id="code2"></b>.</p><div class="row"><input id="link" readonly aria-label="Invite link"><button id="copy">Copy link</button></div><p id="here" role="status">Opening your room</p></div>
@@ -141,10 +196,11 @@ a{color:#9fd4ff}
       <label>Who fights who<select id="mode"><option value="ffa">Free for all</option><option value="teams">Two teams</option><option value="coop">Us vs computer</option></select></label>
       <label>Computer pilots<select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
       <label>Their skill<select id="skill"><option value="0">Rookie</option><option value="1">Veteran</option><option value="2">Ace</option></select></label>
-      <label>Kills to win<select id="limit"><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
+      <label>Kills to win<select id="limit"><option>3</option><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
     </div></details>
     <button class="big go" id="start"><b>Fly</b></button>
     <button class="plain" id="back">Back</button>
+    <button id="restart">Restart round</button>
     <button id="leave">Leave battle</button>
   </div>
   <section id="dock">
@@ -153,7 +209,12 @@ a{color:#9fd4ff}
   </section>
   </div>
   <div id="tab-controls" class="pane" role="tabpanel" hidden>
-    <p>The main keys match Battlefield 6. Click any key to change it. A gamepad works too, with Battlefield's layout.</p>
+    <p>Click any key to change it. The main keys match Battlefield 6.</p>
+    <details><summary>Gamepad controls</summary><div class="stack">
+      <p>The left stick steers and controls speed. Press it for afterburner. The right stick rolls and pitches the jet. Press it to switch camera. Start opens or closes the menu.</p>
+      <p>Use the right trigger to fire and the left to zoom. Tap Y / △ to cycle weapons, B / ○ for the cannon, or A / × for heat seekers. In Fjord run, A / × restarts the course.</p>
+      <p>Use the D-pad to release flares (left), toggle radar missiles (right), or change targets (up). Hold down to look around with the right stick.</p>
+    </div></details>
     <div id="binds"></div>
     <p id="bindsay" role="status">Each action can have two keys.</p>
     <p id="ctrlnote" style="font-size:14px"></p>
@@ -174,27 +235,29 @@ a{color:#9fd4ff}
   </div></details>
   </div>
   <div id="tab-how" class="pane" role="tabpanel" hidden><div class="stack">
-    <p>Roll into a turn with the mouse, then pull the nose up with <kbd data-bind="up"></kbd> or the mouse. Fire with <kbd data-bind="fire"></kbd>, drop flares with <kbd data-bind="flares"></kbd>. Every key is in the Controls tab, and <kbd data-bind="binds"></kbd> opens it during a fight.</p>
+    <p>Roll with the mouse or <kbd data-bind="rollL"></kbd> and <kbd data-bind="rollR"></kbd>, then pull the nose up with <kbd data-bind="up"></kbd> or the mouse. Tap <kbd data-bind="fire"></kbd> once per missile after lock. Hold it to fire the cannon. Drop flares with <kbd data-bind="flares"></kbd>. Every key is in the Controls tab, and <kbd data-bind="binds"></kbd> opens it during a fight.</p>
+    <p>In Quick duel, beat one AI pilot to three kills. In Fjord run, fly through eight gates below 300 feet. Each miss adds five seconds. Clear all eight to save a personal best for each jet on this device. Press <kbd data-bind="retry"></kbd> to retry the run.</p>
     <p>To loop, start with wings level and hold <kbd data-bind="up"></kbd> through the climb, over the top and down the other side. Release as the nose reaches the horizon. A hard turn just before a missile reaches you can make it miss.</p>
     <p>Hold <kbd data-bind="slower"></kbd> and <kbd data-bind="ab"></kbd> together and pull to whip the nose round. This burns speed fast. To recover, release the brake, ease off the stick and add power. For sustained turns, watch the best turn mark beside your speed.</p>
-    <p>Use <kbd data-bind="ir"></kbd> for close fights. Heat seekers turn harder and lock out to 3.6 km, or 4.68 km against a Su-57. Use <kbd data-bind="rdr"></kbd> for longer shots. Radar missiles have a wider lock area and reach 8 km, or 11.6 km from an F-14.</p>
+    <p>Press <kbd data-bind="target"></kbd> to cycle targets. Use <kbd data-bind="gun"></kbd> for the cannon and aim at the lead marker. Switch to <kbd data-bind="ir"></kbd> for close fights. Heat seekers turn harder and lock out to 3.6 km, or 4.68 km against a Su-57. Use <kbd data-bind="rdr"></kbd> for longer shots. Radar missiles have a wider lock area and reach 8 km, or 11.6 km from an F-14.</p>
     <p>Center an enemy inside the seeker marks until you see LOCKED. Track again after each launch. A missile does 650 damage and most jets have about 1,000 health, so it takes two, or about 13 cannon hits. Flares always beat a missile but take a while to come back, so make your enemy spend them first.</p>
-    <p>Fly inside a cloud or below 30 metres (100 feet) and nobody can lock you. Stay out of the fight for 12 seconds and the jet repairs itself, or pass low over the carrier (white cross on the radar) to repair and rearm quickly.</p></div></div>
+    <p>Fly inside a cloud or below 30 metres (100 feet) and nobody can lock you. Stay out of the fight for 12 seconds and the jet repairs itself, or pass low over the carrier (cross on the radar) to repair and rearm quickly. Press Esc to pause a solo flight. Online battles continue while the menu is open.</p></div></div>
 </div></main>
-<script type="importmap">
-{
-  "imports": {
-    "three": "./vendor/three.module.js",
-    "./js/flight.js": "./js/flight.js?v=13",
-    "./js/game.js": "./js/game.js?v=12",
-    "./js/jet.js": "./js/jet.js?v=11",
-    "./js/jets.js": "./js/jets.js?v=13",
-    "./js/hud.js": "./js/hud.js?v=12",
-    "./js/fx.js": "./js/fx.js?v=11",
-    "./js/net.js": "./js/net.js?v=11"
+<script type="module">
+  const retry = document.getElementById('retry');
+  retry.onclick = () => {
+    const url = new URL(location.href);
+    url.searchParams.set('_retry', '1');
+    location.replace(url);
+  };
+  try {
+    const { fail } = await import('./js/menu.js');
+    import('./js/main.js').then(m => m.boot()).catch(fail);
+  } catch (error) {
+    console.error(error);
+    retry.hidden = false;
+    document.getElementById('step').textContent = 'Menu files didn’t load. Check your connection and retry.';
   }
-}
 </script>
-<script type="module" src="./js/main.js?v=12"></script>
 </body>
 </html>
