@@ -5,11 +5,10 @@ import { makeTerrain, loadLand, prepareTerrain } from './terrain.js';
 import { Fx, loadFx } from './fx.js';
 import { makeJet, loadJets, jetInfo } from './jet.js';
 import { Game, WEAPONS, SLOTS, CARRIER } from './game.js';
-import { JETS, TYPES } from './jets.js';
+import { TYPES } from './jets.js';
 import { steer } from './flight.js';
 import { Hud } from './hud.js';
 import { makeCockpit } from './cockpit.js';
-import { letterMesh } from './letters.js';
 import { audio } from './audio.js';
 import { makeCarrier } from './carrier.js';
 import { held as heldBy, actions } from './binds.js';
@@ -18,7 +17,7 @@ import { $, Q, fail, survey, sky, opt, saveOpt, bestTime, game, state, menuOpen,
   lock, locked, openMenu, resume, pickJet, board, status } from './menu.js';
 
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
-let gfx, fx, hud, terrain, demo, sign, swoop = 0, last = performance.now(), T = 40, camQ = new THREE.Quaternion(), look = new THREE.Vector2(), stick = new THREE.Vector2(), zoom = 0, cockpit, dead = null;
+let gfx, fx, hud, terrain, demo, swoop = 0, last = performance.now(), T = 40, camQ = new THREE.Quaternion(), look = new THREE.Vector2(), stick = new THREE.Vector2(), zoom = 0, cockpit, dead = null;
 const wind = () => { const t = Q.has('manual') ? T : Date.now() / 1000 % 46000; U.uWind.value.set(t * 9, t * 4); }; // clouds drift by the clock so every player hides behind the same ones
 const keys = new Set(), held = id => heldBy(id, keys), V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), q = new THREE.Quaternion(), aim = V(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
 const STEPS = [['high', 1], ['high', .82], ['medium', .95], ['medium', .78], ['low', .9], ['low', .7], ['low', .55]], ad = { fr: [] };
@@ -106,8 +105,11 @@ function loadScenery() {
   if (!gfx.software) loadLand(true, gfx.r).then(terrain.color, warnDetail);
   loadJets(['tomcat'], true, gfx.r).then(deck, () => deck());
 }
-function showDemo() { demo?.dispose(); demo = makeJet('#2f7fd0', gfx.fx, opt.jet); gfx.scene.add(demo);
-  if (sign) { sign.removeFromParent(); sign.geometry.dispose(); sign.material.dispose(); } sign = letterMesh(JETS[opt.jet].tag, THREE); sign.material.color.setRGB(1, 1, 1).multiplyScalar(1.5); gfx.scene.add(sign); }
+function showDemo() {
+  demo?.dispose();
+  demo = makeJet('#2f7fd0', gfx.fx, opt.jet);
+  gfx.scene.add(demo);
+}
 function setQuality() {
   gfx.auto = opt.quality === 'auto';
   Object.assign(ad, { i: gfx.software ? 4 : 0, fr: [], skip: 12, stable: 0, wait: 0 });
@@ -155,7 +157,6 @@ function resetInput() {
   if (menuOpen && !net) audio.quiet();
 }
 function fly(name, n) {
-  sign.removeFromParent(); sign.geometry.dispose(); sign.material.dispose(); sign = null;
   game.join(name, n, opt.jet);
   demo?.dispose(); demo = null;
   if (!scenery) requestAnimationFrame(loadScenery);
@@ -291,13 +292,18 @@ function camera(dt) {
   const C = gfx.camera, m = game?.me; C.near = 1; gfx.near = 0; for (const h of gfx.finalU.uHeat.value) h.w = 0;
   if (!m) { // menu flypast
     const t = T * .05; demo.visible = true; const S = menuPath(T); a.copy(S.p); demo.position.copy(a); demo.rotation.set(S.pitch, S.yaw, S.bank, 'YXZ'); demo.userData.uniforms.uVis.value = sunAt(a); demo.anim({ pitch: .12, roll: Math.sin(t * 2.2) * .2, yaw: 0, ab: .55 + .45 * Math.sin(t * 1.7), thr: 1 }, dt);
-    // the jet sits in the space the menu leaves free, with its number painted huge on the sky behind it
-    const L = demo.userData.info.box, len = Math.max(L[1][2] - L[0][2], (L[1][0] - L[0][0]) * 1.22) * demo.scale.x, wide = innerWidth > 960, W = C.aspect, tf = .325, d = len * .5 / (tf * Math.min(wide ? W * .60 : W * .9, 1.05)), an = S.yaw + .80 + Math.sin(t * .8) * .16 + turn.x, el = cl(.13 + Math.sin(t * .6) * .05 + turn.y, -.5, 1.1);
-    C.position.set(a.x + Math.sin(an) * Math.cos(el) * d, a.y + Math.sin(el) * d, a.z + Math.cos(an) * Math.cos(el) * d); C.up.set(0, 1, 0); C.lookAt(b.copy(a)); C.updateMatrixWorld(); C.fov = 36;
-    b.setFromMatrixColumn(C.matrixWorld, 2); sign.quaternion.copy(C.quaternion); const back = d + len * .8, sh = 2 * back * tf, sz = Math.min(sh * .38, sh * W * (wide ? .56 : .85) / sign.userData.w); sign.scale.setScalar(sz); sign.position.copy(C.position).addScaledVector(b, -back).addScaledVector(c.setFromMatrixColumn(C.matrixWorld, 1), sh * .135); sign.visible = wide && $('menu').dataset.tab === 'play';
-    C.rotateY(Math.atan(tf * W * (wide ? .27 : 0))); C.rotateX(-Math.atan(tf * (wide ? .15 : -.35)));
+    // Frame the jet in the open sky beside the menu, above the picker.
+    const L = demo.userData.info.box, len = Math.max(L[1][2] - L[0][2], (L[1][0] - L[0][0]) * 1.22) * demo.scale.x;
+    const wide = innerWidth > 820, W = C.aspect, tf = .325;
+    const d = len * .5 / (tf * (wide ? Math.min(W * .51, .95) : Math.min(W * .72, .42)));
+    const an = S.yaw + .87 + Math.sin(t * .8) * .10 + turn.x;
+    const el = cl(.065 + Math.sin(t * .6) * .04 + turn.y, -.5, 1.1);
+    C.position.set(a.x + Math.sin(an) * Math.cos(el) * d, a.y + Math.sin(el) * d, a.z + Math.cos(an) * Math.cos(el) * d);
+    C.up.set(0, 1, 0); C.lookAt(a); C.fov = 36;
+    C.rotateY(Math.atan(tf * W * (wide ? .32 : 0)));
+    C.rotateX(-Math.atan(tf * (wide ? .12 : .45)));
     swoop = Math.max(0, swoop - dt * 1.5); if (swoop) { b.set(0, 0, 1).applyQuaternion(demo.quaternion); demo.position.addScaledVector(b, swoop ** 3 * len * 2.2); } // a newly picked jet flies into place
-    gfx.near = back + len; if (S.cut) gfx.reset(); heat(demo, demo.userData.uniforms.uFire.value.x); sun(a); return;
+    gfx.near = d + len; if (S.cut) gfx.reset(); heat(demo, demo.userData.uniforms.uFire.value.x); sun(a); return;
   }
   const f = m.fl, I = m.mesh.userData.info, inside = opt.cam === 1;
   if (!m.alive && dead) {
@@ -337,8 +343,15 @@ function heat(j, k) { // hot air shimmering behind the nozzles, placed on screen
   const C = gfx.camera, X = j.userData.exits; C.updateMatrixWorld(); gfx.finalU.uHeat.value.forEach((h, i) => { const x = X[i]; if (!x) return; a.set(x[0], x[1], x[2] + 4.5).applyQuaternion(j.quaternion).add(j.position); const D = a.distanceTo(C.position); a.project(C); if (a.z > 1 || D > 200) return; h.set(a.x * .5 + .5, a.y * .5 + .5, 1.7 / (D * 2 * Math.tan(C.fov * .00873)), cl(k, 0, 1)); });
 }
 const mp = { p: V(), yaw: 0, pitch: 0, bank: 0, cut: 0, k: -1 };
-function menuPath(t) { // a slow run down the fjord
-  const D = 9000, s = t * 46, k = Math.floor(s / D), u = s % D; mp.cut = k !== mp.k; mp.k = k; mp.yaw = .10 + Math.sin(t * .11) * .10; mp.bank = Math.sin(t * .11 + .6) * .34; mp.pitch = .03; mp.p.set(12600 + Math.sin(u / 2600) * 500, 640 + Math.sin(u / 1500) * 90, 6000 - u); mp.p.y = Math.max(mp.p.y, groundAt(mp.p.x, mp.p.z) + 350); return mp;
+function menuPath(t) {
+  // An eastward pass keeps the sun on the visible side of the airframe.
+  const time = t - 40, leg = Math.floor(time / 155), travel = (time % 155) * 48;
+  mp.cut = leg !== mp.k; mp.k = leg;
+  mp.yaw = 4.32 + .09 * Math.sin(time * .062);
+  mp.bank = -.32 + .13 * Math.sin(time * .15);
+  mp.pitch = .115 + .025 * Math.sin(time * .17);
+  mp.p.set(12500 + travel * .924, 2320 + 65 * Math.sin(time * .08), 4200 + travel * .383);
+  return mp;
 }
 function sun(p) { terrain.shadow(game?.me ? game.me.alive && game.me.mesh : demo); gfx.sun.target.position.copy(p); gfx.sun.position.copy(p).addScaledVector(U.uSun.value, 60); gfx.sun.target.updateMatrixWorld(); }
 
@@ -384,7 +397,7 @@ function loop() {
   if (dt <= 0 || state === 'menu' && gfx.frame && !turn.on && dt < .031) return;
   last = n;
   // Batch shader builds in the same turn as the first draw. A quick launch
-  // can otherwise dispose of the hangar sign while Chrome is linking it.
+  // can otherwise swap a mesh while Chrome is linking its shader.
   if (!gfx.frame) gfx.r.compile(gfx.scene, gfx.camera);
   if (state === 'play') adapt(dt * 1000);
   window.fps = (window.fps || 60) * .95 + .05 / dt;

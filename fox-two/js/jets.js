@@ -5,7 +5,7 @@
 // post is how far (radians) the nose can swing past the flight path when braking on afterburner; ir widens the range heat seekers lock from.
 // bars are the menu's 0-10 ratings for speed, turning, toughness and gun; corner is the measured best-turn band of indicated airspeed in m/s.
 export const JETS = {
-  raptor: { name: 'F-22 Raptor', tag: 'F-22', role: 'All-rounder', bars: [6, 8, 5, 5], note: 'Good at everything, best at nothing. Two missiles bring it down.', mass: 23000, S: 78, mil: 212e3, ab: 322e3, cd0: .021, wave: 1, g: 9, roll: 1, rate: 1, turnAssist: 0.29,
+  raptor: { name: 'F-22 Raptor', tag: 'F-22', role: 'All-rounder', bars: [6, 8, 5, 5], note: 'A good first jet. Tight turns and a mix of short- and long-range missiles suit most fights.', mass: 23000, S: 78, mil: 212e3, ab: 322e3, cd0: .021, wave: 1, g: 9, roll: 1, rate: 1, turnAssist: 0.29,
     hp: 1000, gun: 72, rpm: 1200, heat: 2.8, cool: 2.0, load: { IR: 2, RDR: 2 }, radar: 1, flareCd: 12, post: 1.15, corner: [142, 186], scale: 1, muzzle: [1.35, .75, -3.4], box: [5.2, 1.9, 9.2], rail: [1.6, -1.1, 0] },
   falcon: { name: 'F-16 Falcon', tag: 'F-16', role: 'Quick and fragile', bars: [6, 10, 3, 5], note: 'Rolls and turns fastest. One missile leaves it hanging by a thread. A short cannon burst can finish it.', mass: 12000, S: 46, mil: 118e3, ab: 196e3, cd0: .021, wave: 1, g: 9.6, roll: 1.35, rate: 1.12, turnAssist: 0.36,
     hp: 700, gun: 72, rpm: 1200, heat: 2.6, cool: 2.0, load: { IR: 2, RDR: 1 }, radar: 1, flareCd: 12, post: 0.75, corner: [142, 174], scale: .8, muzzle: [-.85, .45, -3], box: [4, 1.6, 7.1], rail: [4.7, 0, 0] },

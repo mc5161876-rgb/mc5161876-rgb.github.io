@@ -1,11 +1,20 @@
 // node art.cjs [thumbs|poster]: draws the jet pictures for the start screen, and the still shown while the game loads, from the game itself.
-// Needs Playwright and the game served at localhost:8123.
+// Needs Playwright. Set GAME_URL to override the default local server.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), OUT = path.join(__dirname, '../../assets/menu/');
 (async () => {
-  const what = process.argv[2] || 'thumbs', b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
-  p.on('pageerror', e => console.log('ERR', e.message)); await p.addInitScript(() => localStorage.setItem('foxtwo.opt', JSON.stringify({ quality: 'high' }))); await p.goto('http://localhost:8123/?manual&rtc'); await p.waitForFunction('window.fox', null, { timeout: 90000 });
+  const what = process.argv[2] || 'thumbs', b = await chromium.launch(what === 'poster' ? { channel: 'chrome' } : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
+  p.on('pageerror', e => console.log('ERR', e.message)); await p.addInitScript(() => localStorage.setItem('foxtwo.opt', JSON.stringify({ quality: 'high' }))); await p.goto((process.env.GAME_URL || 'http://localhost:8123/') + '?manual&rtc'); await p.waitForFunction('window.fox', null, { timeout: 90000 });
   const save = (n, d) => { fs.writeFileSync(OUT + n + '.webp', Buffer.from(d.split(',')[1], 'base64')); console.log(n, fs.statSync(OUT + n + '.webp').size); };
-  if (what === 'poster') { save('poster', await p.evaluate(() => { document.getElementById('menu').dataset.tab = 'x'; fox.stepFrames(4); const c = document.createElement('canvas'), v = document.getElementById('view'); c.width = 1920; c.height = 1080; fox.gfx.render(); c.getContext('2d').drawImage(v, 0, 0, 1920, 1080); return c.toDataURL('image/webp', .8); })); }
+  if (what === 'poster') {
+    // Match the angle and lighting of the first interactive frame.
+    save('poster', await p.evaluate(() => {
+      fox.stepFrames(4);
+      const c = document.createElement('canvas');
+      c.width = 1152; c.height = 648;
+      c.getContext('2d').drawImage(document.getElementById('view'), 0, 0, c.width, c.height);
+      return c.toDataURL('image/webp', .68);
+    }));
+  }
   else for (const [n, d] of await p.evaluate(async () => {
     const THREE = await import('three'), { makeJet, jetInfo } = await import('./js/jet.js'), { TYPES } = await import('./js/jets.js'), r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), out = []; r.setSize(480, 200); r.setPixelRatio(1);
     for (const t of TYPES) {

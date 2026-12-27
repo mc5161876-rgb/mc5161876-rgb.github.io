@@ -38,4 +38,4 @@ NODE_PATH="$tmp/node_modules" node tools/benchmark.cjs "$tmp" 7 10 60
 NODE_PATH="$tmp/node_modules" node tools/benchmark.cjs . 7 10 60
 ```
 
-Each sample uses a fresh browser profile at 1280 × 720, a loopback server with gzip for JavaScript and HTML, automatic graphics and the same seeded solo launch. Remote font requests are blocked in both builds. The menu time records when the Play alone button becomes usable. Flight time includes navigation, launch, simulation, rendering and a blocking GPU read. System shader caches may be warm. It does not measure time spent choosing a jet, loading optional detail or waiting for a multiplayer room.
+Each sample uses a fresh browser profile at 1280 × 720, a loopback server with gzip for JavaScript and HTML, automatic graphics and the same seeded solo launch. Remote font requests are blocked in both builds. The menu time records when the Custom flight button becomes usable. Flight time includes navigation, launch, simulation, rendering and a blocking GPU read. System shader caches may be warm. It does not measure time spent choosing a jet, loading optional detail or waiting for a multiplayer room.

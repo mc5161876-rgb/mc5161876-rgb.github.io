@@ -85,6 +85,18 @@ async function smoke(page, gate, fail) {
   await click('#leave');
   await page.locator('#solo').waitFor();
   assert.ok(await page.evaluate(() => !fox.game.me && !fox.game.jets.size && !fox.keys.size));
+  await click('#inspect');
+  assert.equal(await page.locator('#jetstats dd:visible').count(), 4);
+  await keys.press('Escape');
+  await click('#join-room');
+  await page.locator('#code').fill('AB');
+  await click('#join');
+  assert.ok(await page.locator('#code').evaluate(input => input.validity.customError));
+  await click('#back');
+  await click('button[data-tab="controls"]');
+  await click('#bind-tabs button:last-child');
+  await page.locator('#gamepad').waitFor();
+  await keys.press('Escape');
   await click('#run');
   await page.waitForFunction(() => fox.game.run && fox.game.me.alive && fox.game.jets.size === 1);
   await keys.press('r');
@@ -108,7 +120,7 @@ async function smoke(page, gate, fail) {
   assert.equal(await page.evaluate(() => fox.gfx.r.getContext().getError()), 0);
 
   // Launch after boot but before the first hangar draw. Disposing an in-flight
-  // shader for the hangar lettering used to give Chrome GL_INVALID_VALUE.
+  // hangar shader used to give Chrome GL_INVALID_VALUE.
   await page.addInitScript(() => {
     localStorage.setItem('foxtwo.opt', '{"quality":"low","jet":"tomcat","vol":0,"full":false}');
     Object.defineProperty(window, 'fox', {
@@ -128,7 +140,7 @@ async function smoke(page, gate, fail) {
   await page.reload({ waitUntil: 'commit' });
   await page.waitForFunction(() => window.fox?.game.duel && fox.gfx.frame >= 3);
   assert.deepEqual(await page.evaluate(() => [window.launchFrame, window.keptPrograms, fox.gfx.r.getContext().getError()]), [0, true, 0]);
-  console.log('Chrome WebGL 2 passed on SwiftShader. Verified module retry, interrupted image recovery, early and first-frame launches, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, Fjord run, Quick duel and High graphics.');
+  console.log('Chrome WebGL 2 passed on SwiftShader. Verified module retry, interrupted image recovery, early and first-frame launches, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, specs, room validation, controls, Fjord run, Quick duel and High graphics.');
 }
 
 async function run() {
