@@ -33,7 +33,7 @@ For a quick manual check, open [the local game](http://127.0.0.1:8123/), choose 
 From `fox-two` in the same shell, compare with the last release before the performance changes. The optional arguments are the game directory, number of runs, download megabits per second and latency in milliseconds. Use 0 as the download rate for an unthrottled run.
 
 ```sh
-git archive cbe9ad4:fox-two | tar -xf - -C "$tmp"
+git archive cbe9ad4 . | tar -xf - -C "$tmp"
 NODE_PATH="$tmp/node_modules" node tools/benchmark.cjs "$tmp" 7 10 60
 NODE_PATH="$tmp/node_modules" node tools/benchmark.cjs . 7 10 60
 ```

@@ -22,7 +22,21 @@ async function smoke(page, gate, fail) {
     }
     await route.fulfill({ path: file });
   });
-  await page.addInitScript(() => localStorage.setItem('foxtwo.opt', '{"vol":0,"full":false}'));
+  await page.addInitScript(() => {
+    localStorage.setItem('foxtwo.opt', '{"vol":0,"full":false}');
+    // Reproduce Chrome's intermittent preloaded image body failure after HTTP 200.
+    window.mapReads = 0;
+    for (const method of ['arrayBuffer', 'blob']) {
+      const original = Response.prototype[method];
+      Response.prototype[method] = function () {
+        if (this.url.endsWith('/approach.webp')) {
+          window.mapReads++;
+          if (method === 'blob' || window.mapReads === 1) return Promise.reject(TypeError('Failed to fetch'));
+        }
+        return original.call(this);
+      };
+    }
+  });
   await page.goto(url, { waitUntil: 'commit' });
   await page.locator('#retry').waitFor();
   outage = false;
@@ -37,6 +51,7 @@ async function smoke(page, gate, fail) {
   gate.resolve();
 
   await page.waitForFunction(() => window.fox?.game.me?.alive && fox.gfx.frame >= 2);
+  assert.equal(await page.evaluate(() => window.mapReads), 2);
   // Sample the drawing buffer before the compositor clears it. A blank canvas must fail.
   const image = await page.evaluate(() => new Promise(done => requestAnimationFrame(() => {
     const gl = fox.gfx.r.getContext(), strip = new Uint32Array(gl.drawingBufferHeight);
@@ -91,7 +106,7 @@ async function smoke(page, gate, fail) {
   await click('#resume');
   await page.waitForFunction(() => fox.gfx.q === 'high' && fox.gfx.w > 0);
   assert.equal(await page.evaluate(() => fox.gfx.r.getContext().getError()), 0);
-  console.log('Chrome WebGL 2 passed on SwiftShader. Verified retry, early launch, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, Fjord run, Quick duel and High graphics.');
+  console.log('Chrome WebGL 2 passed on SwiftShader. Verified module retry, interrupted image recovery, early launch, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, Fjord run, Quick duel and High graphics.');
 }
 
 async function run() {
