@@ -17,24 +17,92 @@ export async function roomNet() { // everyone who has the shared page open
   off.push(room.onConnection(ok => { n.status = ok ? 'online' : 'connecting'; }, err));
   n.send = m => { room.presence({ s: m }).catch(() => {}); }; n.close = () => { off.forEach(f => f()); room.presence({ s: null }).catch(() => {}); }; return n;
 }
-export function rtcNet(code) { // direct browser-to-browser links; whoever holds the room code relays, and anyone can take over
-  const n = base(); n.kind = 'rtc'; n.code = code; let peer, conns = new Map(), up = null, dead = false, tries = 0;
+let loading;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  return loading ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'vendor/peerjs.min.js'; s.onload = resolve;
+    s.onerror = () => { loading = null; s.remove(); reject(); };
+    document.head.append(s);
+  });
+}
+
+export function rtcNet(code) {
+  const n = base(), links = new Set();
+  n.kind = 'rtc'; n.code = code; n.links = () => links.size;
+  let peer, timer, pulse, last, dead = false, flying = false, tries = 0;
   const q = new URLSearchParams(location.search), opt = q.get('peer') ? { host: q.get('peer'), port: +(q.get('pp') || 9000), path: '/', secure: false } : { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } };
   const HOST = 'foxtwo-jets-' + VERSION + '-' + code.toLowerCase(), CO = { reliable: false, serialization: 'json' };
-  const again = () => { if (dead) return; n.status = 'connecting'; up = null; conns.clear(); try { peer?.destroy(); } catch {} setTimeout(join, Math.min(6000, 300 + Math.random() * 900 + tries++ * 500)); };
-  const load = () => window.Peer ? Promise.resolve() : new Promise((r, j) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = r; s.onerror = j; document.head.append(s); });
-  function join() {
-    if (dead) return; let settled = false; const p = peer = new window.Peer(opt); const fail = f => { if (settled || p !== peer) return; settled = true; f(); };
-    p.on('open', () => { const c = p.connect(HOST, CO), t = setTimeout(() => fail(() => { p.destroy(); host(); }), 7000);
-      c.on('open', () => { clearTimeout(t); if (settled) return; settled = true; up = c; tries = 0; n.status = 'online'; n.note = ''; let lost = false, rx = Date.now(); const drop = () => { clearInterval(w); if (!lost && up === c) { lost = true; again(); } }, w = setInterval(() => { if (Date.now() - rx > 5000) drop(); }, 1000); c.on('data', m => { rx = Date.now(); n.on(m); }); c.on('close', drop); c.peerConnection?.addEventListener('connectionstatechange', () => { if (['failed', 'closed'].includes(c.peerConnection.connectionState)) drop(); }); }); });
-    p.on('error', e => { if (e.type === 'peer-unavailable') fail(() => { p.destroy(); host(); }); else if (!settled) fail(() => { n.note = 'Cannot reach the matchmaking server, retrying'; again(); }); });
+  function clear() {
+    clearTimeout(timer); clearInterval(pulse);
+    links.clear(); n.host = false;
+    const old = peer; peer = null; old?.destroy();
   }
-  function host() {
-    if (dead) return; const p = peer = new window.Peer(HOST, opt); p.on('open', () => { n.status = 'online'; n.host = true; n.note = ''; tries = 0; });
-    p.on('connection', c => { c.on('open', () => conns.set(c.peer, c)); c.on('data', m => { n.on(m); for (const [k, o] of conns) if (k !== c.peer && o.open) o.send(m); }); c.on('close', () => conns.delete(c.peer)); });
-    p.on('disconnected', () => { if (!dead && p === peer && !p.destroyed) setTimeout(() => { try { p.reconnect(); } catch {} }, 1500); });
-    p.on('error', e => { if (e.type === 'unavailable-id') { n.host = false; again(); } else if (n.status !== 'online') { n.host = false; n.note = 'Cannot reach the matchmaking server, retrying'; again(); } });
+  function retry() {
+    if (dead) return;
+    clear(); n.status = 'connecting';
+    if (tries) n.note = 'Reconnecting to your room';
+    timer = setTimeout(start, Math.min(6000, 120 + Math.random() * 380 + tries++ * 500));
   }
-  n.send = m => { if (up?.open) up.send(m); else for (const o of conns.values()) if (o.open && (o.dataChannel?.bufferedAmount || 0) < 60000) o.send(m); };
-  n.close = () => { dead = true; try { peer?.destroy(); } catch {} }; n.links = () => conns.size + (up ? 1 : 0); load().then(join, () => { n.status = 'offline'; }); return n;
+  function send(m, except) {
+    for (const c of links) if (c !== except && c.open && c.dataChannel.bufferedAmount < 60000) c.send(m);
+  }
+  // Claim the relay immediately. If it already exists, join it as a guest.
+  // The same election runs after a relay leaves, without changing pilot IDs.
+  function connect(host) {
+    if (dead) return;
+    clear();
+    const p = peer = new window.Peer(host ? HOST : 'pilot-' + rid(), opt);
+    timer = setTimeout(retry, 8000);
+    function ready() {
+      clearTimeout(timer); clearInterval(pulse);
+      n.status = 'online'; n.note = ''; n.host = host; tries = last = 0;
+      pulse = setInterval(() => {
+        const idle = performance.now() - last;
+        if (host && idle > 1500) send(0); // keep a waiting lobby alive even before its pilot flies
+        if (!host && last && idle > 6500) retry();
+      }, 1500);
+    }
+    function attach(c) {
+      c.on('open', () => {
+        if (p !== peer) return;
+        links.add(c);
+        if (!host) ready();
+      });
+      c.on('data', m => {
+        if (p !== peer) return;
+        if (!host) last = performance.now();
+        if (m) { n.on(m); if (host) send(m, c); }
+      });
+      c.on('close', () => { links.delete(c); if (!host && peer === p) retry(); });
+    }
+    p.on('open', () => {
+      if (peer !== p) return;
+      if (host) ready(); else attach(p.connect(HOST, CO));
+    });
+    if (host) p.on('connection', attach);
+    p.on('error', e => {
+      if (peer !== p) return;
+      if (host && e.type === 'unavailable-id') connect(false);
+      else if (n.status !== 'online') retry();
+    });
+    p.on('disconnected', () => {
+      if (p !== peer || !host) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (peer === p && p.disconnected && !p.destroyed) p.reconnect(); }, 1200);
+    });
+  }
+  function start() { loadPeer().then(() => connect(true), retry); }
+  n.send = m => { flying = true; if (n.host) last = performance.now(); send(m); };
+  n.close = e => {
+    if (dead || e?.persisted) return;
+    removeEventListener('pagehide', n.close);
+    dead = true;
+    if (flying) send({ b: VERSION, i: n.id, t: Math.ceil(performance.now()) + 1, e: [], quit: true });
+    clear(); n.status = 'offline';
+  };
+  addEventListener('pagehide', n.close);
+  start();
+  return n;
 }

@@ -15,15 +15,16 @@ form for editing them, and the conversion scripts are in `../tools/aircraft/`.
 | `jets/warthog.*` | [A-10](https://github.com/l0k1/a-10), commit a038d99 | Lee Elliott, Alexis Bory, JMaverick16, SammySkycrafts and the others listed in its README | GPL 2 |
 | `jets/felon.*` | [Su-57](https://github.com/ShFsn/su-57), commit e7015f4 | ShFsn and contributors | GPL 3 |
 
+`jets/lod.bin` contains simplified copies of the same five models for distant aircraft, made with `../tools/aircraft/lod.py`.
 The converted files keep the licence of their original. Full texts: [GPL 2](licenses/GPL-2.0.txt), [GPL 3](licenses/GPL-3.0.txt).
 Note on the F-14: that repository has no separate licence file. Its source files state GPL 2, which is also the licence of
 FlightGear's own aircraft hangar, so it is treated as GPL 2 here.
 
 ## Terrain
 
-- Shape of the land (`land.bin`): Norway terrain data © Kartverket, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the
+- Shape of the land (`heights.bin` and the coarser `approach.bin`): Norway terrain data © Kartverket, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the
   [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) data set by Mapzen. Resampled to 16 m, made 1.32 times taller, and the sea floor simplified.
-- Colour of the land (`land.webp`): contains modified Copernicus Sentinel data 2023, with the shading of the day it was taken removed.
+- Colour of the land (`land.webp` and the smaller `approach.webp`): contains modified Copernicus Sentinel data 2023, with the shading of the day it was taken removed.
 
 ## Smoke
 
@@ -32,3 +33,7 @@ FlightGear's own aircraft hangar, so it is treated as GPL 2 here.
 ## Software
 
 [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both MIT licence. Their licence texts are in `../vendor/`.
+
+## Type
+
+Latin web fonts from Google Fonts. [B612](licenses/b612-OFL.txt) and [Saira Condensed](licenses/sairacondensed-OFL.txt) are distributed under the SIL Open Font License 1.1.

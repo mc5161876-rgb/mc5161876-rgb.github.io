@@ -10,9 +10,15 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     const THREE = await import('three'), { makeJet, jetInfo } = await import('./js/jet.js'), { TYPES } = await import('./js/jets.js'), r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), out = []; r.setSize(480, 200); r.setPixelRatio(1);
     for (const t of TYPES) {
       const s = new THREE.Scene(), j = makeJet('#2f7fd0', null, t), I = jetInfo(t), [A, B] = I.box, mat = new THREE.MeshStandardMaterial({ color: '#c3ced3', roughness: .62, metalness: .1, side: THREE.DoubleSide }), glass = new THREE.MeshStandardMaterial({ color: '#0d2230', roughness: .15, metalness: .4 });
-      j.anim({ pitch: 0, roll: 0, yaw: 0, ab: 0, thr: 1 }, 1); j.traverse(o => { if (o.isMesh) { o.material = o.geometry === j.children[0].children.find(m => m.material?.defines?.GLASS)?.geometry ? glass : mat; } }); s.add(j);
+      j.anim({ pitch: 0, roll: 0, yaw: 0, ab: 0, thr: 1 }, 1); j.traverse(o => {
+        if (!o.isMesh) return;
+        // Our preview material replaces the aircraft shader, including its position unpacking.
+        if (o.geometry.attributes.ex) { o.scale.setScalar(16); o.updateMatrix(); }
+        o.material = o.name === 'glass' ? glass : mat;
+      }); s.add(j);
       const key = new THREE.DirectionalLight('#fff', 2.3); key.position.set(4, 9, -3); const rim = new THREE.DirectionalLight('#ffb38f', 1.5); rim.position.set(-2, 1, 8); s.add(key, rim, new THREE.HemisphereLight('#bcd9ea', '#0b2433', .8));
       const L = B[2] - A[2], c = new THREE.PerspectiveCamera(14, 2.4, 1, 500), m = new THREE.Vector3((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2), an = -.42, d = L * 1.86; c.position.set(m.x + Math.cos(an) * d, m.y + d * .16, m.z + Math.sin(an) * d); c.lookAt(m); r.render(s, c); out.push([t, r.domElement.toDataURL('image/webp', .86)]);
-    } return out; })) save(n, d);
+      j.dispose(); mat.dispose(); glass.dispose();
+    } r.dispose(); return out; })) save(n, d);
   await b.close();
 })().catch(e => { console.log(e.message.slice(0, 900)); process.exit(1); });

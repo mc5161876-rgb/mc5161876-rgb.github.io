@@ -17,3 +17,4 @@ export const JETS = {
     hp: 850, gun: 72, rpm: 1200, heat: 2.6, cool: 2.0, load: { IR: 2, RDR: 2 }, radar: 1, ir: 1.3, flareCd: 16, post: 1.3, corner: [142, 187], scale: 1.05, muzzle: [1.15, .5, -5], box: [5.4, 1.8, 10.6], rail: [1.7, -1, 0] },
 };
 export const TYPES = Object.keys(JETS);
+export const defaultMatch = () => ({ mode: 'ffa', bots: 3, skill: 1, limit: 15, round: 1, over: 0, win: '' });

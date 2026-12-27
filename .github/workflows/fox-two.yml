@@ -1,0 +1,43 @@
+name: Fox Two
+
+on:
+  pull_request:
+    paths: ['fox-two/**', '.github/workflows/fox-two.yml']
+  push:
+    branches: [main]
+    paths: ['fox-two/**', '.github/workflows/fox-two.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: fox-two
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the Three.js build
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fox" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund \
+            three@0.187.0 esbuild@0.28.2 playwright-core@1.64.0
+          node tools/build-three.mjs "$RUNNER_TEMP/fox" --check
+      - name: Repeat the simulation with ten seeds
+        run: |
+          for seed in {1..10}; do
+            echo "::group::Simulation seed $seed"
+            FOX_SEED=$seed node --test --test-reporter=spec tests/*.test.mjs
+            echo "::endgroup::"
+          done
+          echo "All simulation checks passed with seeds 1–10." >> "$GITHUB_STEP_SUMMARY"
+      - name: Fly in Chrome with WebGL 2
+        run: NODE_PATH="$RUNNER_TEMP/fox/node_modules" node tests/browser.cjs | tee -a "$GITHUB_STEP_SUMMARY"
