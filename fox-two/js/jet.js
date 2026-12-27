@@ -1,6 +1,7 @@
 // The aircraft: real airframes (FlightGear models, see assets/CREDITS.md) with a layered paint shader, moving
 // control surfaces, petal nozzles and visible weapons. Forward is -Z, up is +Y, units are metres.
 import * as THREE from 'three';
+import { readAsset } from './world.js';
 import { COMMON, pick, loadTexture } from './gfx.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C3 = h => new THREE.Color(h);
@@ -28,9 +29,7 @@ let distant, tPanel, tShark, tFlag, tTrim;
 export const jetInfo = t => MODELS[t]?.info;
 
 async function read(name) {
-  const r = await fetch(at(name + '.bin'));
-  if (!r.ok) throw Error(name + '.bin ' + r.status);
-  const u = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  const u = await readAsset(at(name + '.bin'), true);
   const hl = new DataView(u).getUint32(0, true), I = JSON.parse(new TextDecoder().decode(new Uint8Array(u, 4, hl)));
   const D = new Uint8Array(u, 4 + hl), n = I.nv, m = I.ni;
   if (D.length !== n * 15 + m * 3 || (name === 'lod' ? !I.fleet : I.name !== name)) throw Error('Invalid airframe: ' + name);

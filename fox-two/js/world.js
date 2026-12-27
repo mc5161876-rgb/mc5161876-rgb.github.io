@@ -36,12 +36,27 @@ export function elevationBox(box, map) {
   min.y = lo * HS - 15; max.y = hi * HS + 15;
 }
 
+// Read through to the last byte. A preloaded response can fail after its headers
+// arrive, so retry a broken transfer or a temporary server error once.
+export async function readAsset(url, packed = false) {
+  for (const cache of ['default', 'reload']) {
+    try {
+      const response = await fetch(url, { cache });
+      if (!response.ok) {
+        if (cache === 'default' && response.status >= 500) continue;
+        throw Error(url + ' ' + response.status);
+      }
+      const data = packed ? new Response(response.body.pipeThrough(new DecompressionStream('deflate'))) : response;
+      return await data.arrayBuffer();
+    } catch (e) {
+      if (cache === 'reload' || !(e instanceof TypeError)) throw e;
+    }
+  }
+}
+
 export async function readWorld(fine) {
   const n = fine ? N : 512, M = n * n, file = fine ? 'heights.bin' : 'approach.bin';
-  const res = await fetch(new URL('../assets/' + file, import.meta.url));
-  if (!res.ok) throw Error(file + ' ' + res.status);
-  const stream = res.body.pipeThrough(new DecompressionStream('deflate'));
-  const d = new Uint8Array(await new Response(stream).arrayBuffer());
+  const d = new Uint8Array(await readAsset(new URL('../assets/' + file, import.meta.url), true));
   const h = new Int16Array(M), unit = fine ? 1 : 8;
   const prev = new Int16Array(2 * n), mask = prev.length - 1;
   // Inverse of tools/terrain/land.py. Two small values per byte. Larger values

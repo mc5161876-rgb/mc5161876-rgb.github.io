@@ -2,7 +2,23 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { groundAt, readWorld } from '../js/world.js';
+import { groundAt, readAsset, readWorld } from '../js/world.js';
+
+test('asset reads recover once after a server error and stop on permanent failure', async t => {
+  const modes = [];
+  const get = t.mock.method(globalThis, 'fetch', async (_, { cache }) => {
+    modes.push(cache);
+    return modes.length === 1 ? new Response(null, { status: 503 }) : new Response('ok');
+  });
+  assert.equal(new TextDecoder().decode(await readAsset('terrain')), 'ok');
+  assert.deepEqual(modes, ['default', 'reload']);
+  get.mock.mockImplementation(async () => new Response(null, { status: 404 }));
+  await assert.rejects(readAsset('missing'), /404/);
+  assert.equal(get.mock.callCount(), 3);
+  get.mock.mockImplementation(async () => { throw TypeError('offline'); });
+  await assert.rejects(readAsset('offline'), /offline/);
+  assert.equal(get.mock.callCount(), 5);
+});
 
 // Captured from the original v4 multiplayer map. Every elevation and sunlight sample must agree.
 test('compact maps decode and the full grid stays compatible with existing rooms', async t => {

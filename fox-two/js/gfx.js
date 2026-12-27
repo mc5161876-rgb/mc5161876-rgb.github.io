@@ -1,6 +1,6 @@
 // Rendering pipeline: physically based sky, volumetric clouds, HDR bloom and filmic grading.
 import * as THREE from 'three';
-import { SUN, HALF } from './world.js';
+import { SUN, HALF, readAsset } from './world.js';
 
 export const CLOUD_BASE = 2750, CLOUD_TOP = 5000;
 export const U = { // uniforms shared by every material
@@ -183,9 +183,9 @@ const STREAK_FRAG = /* glsl */`precision highp float; varying vec2 vUv; uniform 
 // All game WebPs are opaque and upright. For optional detail, split the large
 // transfer across frames and expose the texture only after the last mip is ready.
 export async function loadTexture(url, settings, renderer) {
-  const response = await fetch(url);
-  if (!response.ok) throw Error(url + ' ' + response.status);
-  const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  // Chrome can reject blob() on a preloaded image despite a complete HTTP 200.
+  const blob = new Blob([await readAsset(url)], { type: 'image/webp' });
+  const image = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const tex = Object.assign(new THREE.Texture(image), { flipY: false, anisotropy: 8, ...settings });
   tex.needsUpdate = true;
   const { width, height } = image, rows = 128;
