@@ -247,7 +247,7 @@ for (const k of ['mode', 'bots', 'skill', 'limit']) $(k).onchange = () => { cons
 // Prepare cloud fields and fetch the selected airframe while the renderer downloads.
 export function survey(task = '') {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./survey.js?v=15' + task, import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./survey.js?v=16' + task, import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); data.error ? reject(Error(data.error)) : resolve(data); };
     worker.onerror = () => { worker.terminate(); reject(Error('Survey worker unavailable')); };
   });

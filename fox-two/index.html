@@ -12,7 +12,7 @@
   // Keep imports and early requests identical. WebKit can retain a failed module
   // preload across a reload, so a deliberate retry gets fresh module URLs.
   const url = new URL(location.href);
-  const version = '?v=15' + (url.searchParams.has('_retry') ? '-' + Date.now() : '');
+  const version = '?v=16' + (url.searchParams.has('_retry') ? '-' + Date.now() : '');
   if (url.searchParams.has('_retry')) {
     url.searchParams.delete('_retry');
     history.replaceState(null, '', url);
