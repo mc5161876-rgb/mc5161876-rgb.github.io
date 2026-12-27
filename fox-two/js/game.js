@@ -127,7 +127,11 @@ export class Game {
     const sp = m.v.length(), dir = d.copy(m.v).divideScalar(sp), h = Math.max(0, m.p.y), dn = Math.exp(-h / 9000); let acc = m.t > .25 && m.t < W.burn + .25 ? W.acc : 0; acc -= sp * sp * .000155 * dn;
     if (T && m.t > .3) {
       a.subVectors(T, m.p); const D = a.length(); if (Math.acos(cl(a.dot(dir) / D, -1, 1)) > W.fov) { m.tgt = ''; m.decoy = null; T = null; } else {
-        b.subVectors(tv, m.v); const w = c.crossVectors(a, b).divideScalar(D * D), vc = -b.dot(a) / D; const n = w.cross(dir).multiplyScalar(4.2 * Math.max(vc, 200)); n.y += 9.81; const lim = W.g * 9.81 * cl(sp / 520, .15, 1), l = n.length(); if (l > lim) n.multiplyScalar(lim / l); m.v.addScaledVector(n, dt); acc -= Math.min(l, lim) * .10;
+        b.subVectors(tv, m.v); const w = c.crossVectors(a, b).divideScalar(D * D), vc = -b.dot(a) / D; const n = w.cross(dir).multiplyScalar(4.2 * Math.max(vc, 200)); n.y += 9.81; const lim = W.g * 9.81 * cl(sp / 520, .15, 1), l = n.length(); if (l > lim) n.multiplyScalar(lim / l);
+        // Carry the current arc into the final approach. A late change of direction can beat the fuse.
+        if (vc > 0 && D < vc * .85 && m.arc) n.lerp(m.arc, Math.exp(-dt / .46));
+        (m.arc ||= V()).copy(n);
+        m.v.addScaledVector(n, dt); acc -= n.length() * .10;
         // proximity fuse on the relative path through this step
         if (m.t > .5) { const s = cl(-a.dot(b) / Math.max(1, b.lengthSq()), 0, dt), miss = a.addScaledVector(b, s).length(); if (miss < 11) { if (!m.decoy && e) { this.emit('H', e.id, W.dmg, m.type, m.own); if (this.jets.get(m.own) === this.me) this.hooks.hitmark?.(true); } this.killMissile(m, true); return; } }
       }
