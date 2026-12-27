@@ -106,7 +106,29 @@ async function smoke(page, gate, fail) {
   await click('#resume');
   await page.waitForFunction(() => fox.gfx.q === 'high' && fox.gfx.w > 0);
   assert.equal(await page.evaluate(() => fox.gfx.r.getContext().getError()), 0);
-  console.log('Chrome WebGL 2 passed on SwiftShader. Verified module retry, interrupted image recovery, early launch, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, Fjord run, Quick duel and High graphics.');
+
+  // Launch after boot but before the first hangar draw. Disposing an in-flight
+  // shader for the hangar lettering used to give Chrome GL_INVALID_VALUE.
+  await page.addInitScript(() => {
+    localStorage.setItem('foxtwo.opt', '{"quality":"low","jet":"tomcat","vol":0,"full":false}');
+    Object.defineProperty(window, 'fox', {
+      configurable: true,
+      set(value) {
+        Object.defineProperty(window, 'fox', { value, writable: true });
+        queueMicrotask(() => {
+          const programs = fox.gfx.r.info.programs.slice();
+          window.launchFrame = fox.gfx.frame;
+          document.getElementById('duel').click();
+          // Software drivers can finish the link before deletion and hide the bug.
+          window.keptPrograms = programs.every(p => fox.gfx.r.info.programs.includes(p));
+        });
+      },
+    });
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => window.fox?.game.duel && fox.gfx.frame >= 3);
+  assert.deepEqual(await page.evaluate(() => [window.launchFrame, window.keptPrograms, fox.gfx.r.getContext().getError()]), [0, true, 0]);
+  console.log('Chrome WebGL 2 passed on SwiftShader. Verified module retry, interrupted image recovery, early and first-frame launches, terrain, cockpit, pitch, weapons, rapid pause, restart, exit, Fjord run, Quick duel and High graphics.');
 }
 
 async function run() {

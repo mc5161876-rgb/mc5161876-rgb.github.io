@@ -90,8 +90,6 @@ export async function boot() {
   });
   if (Q.has('auto')) startWith(Q.get('name') || 'Test', Q.get('net') ? localNet(Q.get('net')) : null);
   if (manual) { deck(); scenery = true; return; }
-  // Submit shader builds together so the driver can compile them in parallel.
-  gfx.r.compile(gfx.scene, gfx.camera);
   requestAnimationFrame(loop);
   requestAnimationFrame(() => finishJet(opt.jet));
 }
@@ -385,6 +383,9 @@ function loop() {
   const n = performance.now(), dt = (n - last) / 1000;
   if (dt <= 0 || state === 'menu' && gfx.frame && !turn.on && dt < .031) return;
   last = n;
+  // Batch shader builds in the same turn as the first draw. A quick launch
+  // can otherwise dispose of the hangar sign while Chrome is linking it.
+  if (!gfx.frame) gfx.r.compile(gfx.scene, gfx.camera);
   if (state === 'play') adapt(dt * 1000);
   window.fps = (window.fps || 60) * .95 + .05 / dt;
   frame(Math.min(dt, .1));
