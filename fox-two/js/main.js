@@ -40,7 +40,7 @@ function showDemo() { demo?.dispose(); demo = makeJet('#2f7fd0', gfx.fx, opt.jet
   if (sign) { sign.removeFromParent(); sign.geometry.dispose(); sign.material.dispose(); } sign = letterMesh(JETS[opt.jet].tag); sign.material.color.setRGB(1, 1, 1).multiplyScalar(1.5); gfx.scene.add(sign); }
 function setQuality() { gfx.auto = opt.quality === 'auto'; ad.i = 0; ad.ban = 99; ad.probe = 0; ad.fr.length = 0; ad.skip = 40; const [q, k] = gfx.auto ? STEPS[0] : [opt.quality, 1]; gfx.scale = k; gfx.setQuality(q); terrain?.detail(gfx.o.grid); }
 const hooks = {
-  spawned(e) { eul.setFromQuaternion(e.fl.q); eul.z = 0; camQ.setFromEuler(eul); look.set(0, 0); stick.set(0, 0); dead = null; hud.resetCombat(); zoom = 0; cam3.cut = 1; gfx.finalU.uHit.value = 0; gfx.reset(); },
+  spawned(e) { eul.setFromQuaternion(e.fl.q); eul.z = 0; camQ.setFromEuler(eul); look.set(0, 0); stick.set(0, 0); e.ctl.follow = 0; dead = null; hud.resetCombat(); zoom = 0; cam3.cut = 1; gfx.finalU.uHit.value = 0; gfx.reset(); },
   // Hits flash and sound without moving the camera or disrupting aim.
   hurt(d) { gfx.finalU.uHit.value = Math.min(1, gfx.finalU.uHit.value + d / 50); audio.burst('hurt'); }, hitmark(big) { hud.mark = big ? .5 : .14; hud.big = big; },
   forced(e) { hud.msg = `${e.name} used their flares`; hud.msgT = 2; },
@@ -79,7 +79,7 @@ addEventListener('mousemove', e => { if (state !== 'play' || !locked()) return; 
     if (pad.look) look.set(0, 0);
     pad.on = pad.look = pad.gun = pad.zoom = false;
   }
-  if (held('look') || !game.me.alive) { look.x -= x; look.y = cl(look.y - y, -1.4, 1.4); } else if (opt.ctl === 'assist') { q.setFromEuler(eul.set(-y, -x, 0)); camQ.multiply(q).normalize(); } else {
+  if (held('look') || !game.me.alive) { look.x -= x; look.y = cl(look.y - y, -1.4, 1.4); } else if (opt.ctl === 'assist') { game.me.ctl.follow = 0; q.setFromEuler(eul.set(-y, -x, 0)); camQ.multiply(q).normalize(); } else {
     // A deliberate reversal should take effect without dragging through the previous turn.
     if (x * stick.x < 0) stick.x *= Math.exp(-Math.abs(x) * 12);
     if (y * stick.y > 0) stick.y *= Math.exp(-Math.abs(y) * 12);
@@ -100,16 +100,33 @@ let pad = {}; function gamepad(C) {
   E(7, fire); E(3, () => swap(1)); E(14, flares); E(15, () => arm(m.wpn === 'RDR' ? 'GUN' : 'RDR')); E(11, view); C.ab = B(10) || C.ab && ly < -.5; return -ly;
 }
 function control(dt) {
-  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; C.pilot = false; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.brk = 0; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
+  const m = game.me, C = m.ctl, k = x => held(x) ? 1 : 0; if (!m.alive) return; C.pilot = C.manualPitch = false; if (menuOpen && !Q.has('auto')) { m.gun = false; C.ab = C.vec = false; C.brk = 0; C.thr = .7; aim.copy(m.fl.v).setY(0).normalize(); if (m.fl.p.y < groundAt(m.fl.p.x, m.fl.p.z) + 700) aim.y = .4; steer(m.fl, aim.normalize(), C); return; }
   C.pilot = true;
   // keys and mouse pitch and roll, A and D swing the nose, and the throttle is something you hold: let go and the jet settles near its best turning speed
   const kr = cl(k('rollR') - k('rollL'), -1, 1), kp = k('up') - k('down'), ky = k('yawR') - k('yawL'), ts = gamepad(C), pd = ts !== null; if (!pd) { C.yaw = 0; C.ab = false; } const push = k('faster') - k('slower') || (pd ? ts : 0); C.ab = C.ab || !!k('ab');
   // Each aircraft has its own best-turn band on the speed tape.
   const cruise = (m.fl.J.corner[0] + m.fl.J.corner[1]) * .5;
   C.brk = push || C.ab ? 0 : cl((m.fl.ias - cruise - 4) / 60, 0, .8); const ease = cl(.32 + (cruise - m.fl.ias) * .012, .12, .8); C.vec = C.ab && push < -.3; C.thr = C.ab && !C.vec ? 1 : push > 0 ? ease + (1 - ease) * push : push < 0 ? ease * Math.max(0, 1 + push * 1.05) : ease; m.gun = m.wpn === 'GUN' && (!!k('fire') || !!pad.gun);
-  if (!pd) { if (opt.ctl === 'assist') { aim.set(0, 0, -1).applyQuaternion(camQ); steer(m.fl, aim, C); if (C.vec) C.pitch = Math.max(C.pitch, cl(C.pitch * 3, -1, 1)); if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (kp) { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 4)); } }
-    else { const s = v => v * (.45 + .55 * Math.abs(v)); C.roll = kr || s(stick.x); C.pitch = kp || pitchCurve(cl(stick.y * 1.25, -1, 1)); C.yaw = ky; stick.multiplyScalar(Math.exp(-dt * 3.8)); } } // the mouse acts while it moves and centres itself when it stops
-  else { if (kr) C.roll = kr; if (kp) C.pitch = kp; if (ky) C.yaw = ky; if (opt.ctl === 'assist') { eul.setFromQuaternion(m.fl.q); eul.z = 0; camQ.slerp(q.setFromEuler(eul), Math.min(1, dt * 6)); } }
+  // While the pilot holds pitch, mouse assist must not bank the jet back upright.
+  // Stay in aircraft coordinates through both vertical crossings of a loop.
+  const assist = opt.ctl === 'assist';
+  // Let the camera follow the last few degrees of inertia on release. Mouse aim takes over immediately.
+  C.follow = assist && (kp || pd) ? .32 : Math.max(0, (C.follow || 0) - dt);
+  C.manualPitch = assist && C.follow > 0;
+  if (assist && !C.manualPitch) {
+    aim.set(0, 0, -1).applyQuaternion(camQ);
+    steer(m.fl, aim, C);
+    if (C.vec) C.pitch = Math.max(C.pitch, cl(C.pitch * 3, -1, 1));
+  } else if (!pd) {
+    const rollCurve = v => v * (.45 + .55 * Math.abs(v));
+    C.roll = assist ? 0 : rollCurve(stick.x);
+    C.pitch = pitchCurve(cl(stick.y * 1.25, -1, 1));
+    C.yaw = 0;
+    stick.multiplyScalar(Math.exp(-dt * 3.8));
+  }
+  if (kr) C.roll = kr;
+  if (kp) C.pitch = kp;
+  if (ky) C.yaw = ky;
 }
 
 // ---------- camera
@@ -145,12 +162,13 @@ function camera(dt) {
     cockpit.visible = false; m.mesh.userData.inside(false); cam3.cut = 1; sun(C.position); return;
   }
   const back = held('back'), assist = opt.ctl === 'assist'; m.mesh.userData.inside(inside);
-  if (assist) { // keep the horizon level except when looking nearly straight up or down
+  if (m.ctl.manualPitch) camQ.copy(f.q);
+  if (assist && !m.ctl.manualPitch) { // keep the horizon level except when looking nearly straight up or down
     a.set(1, 0, 0).applyQuaternion(camQ); b.set(0, 1, 0).applyQuaternion(camQ); c.set(0, 0, -1).applyQuaternion(camQ); const lv = Math.atan2(a.y, b.y); q.setFromAxisAngle(up.set(0, 0, 1), -lv * Math.min(1, dt * 3.2 * Math.max(0, 1 - Math.abs(c.y) * 1.02))); camQ.multiply(q).normalize(); cq.copy(inside ? q.copy(f.q).slerp(camQ, .55) : camQ); }
-  else cq.copy(inside || cam3.cut ? f.q : q.copy(C.userData.q || f.q).slerp(f.q, 1 - Math.exp(-dt * 7.5))); C.userData.q = (C.userData.q || new THREE.Quaternion()).copy(cq);
+  else cq.copy(inside || cam3.cut ? f.q : q.copy(C.userData.q || f.q).slerp(f.q, 1 - Math.exp(-dt * (m.ctl.manualPitch && m.ctl.follow < .32 ? 16 : 7.5)))); C.userData.q = (C.userData.q || new THREE.Quaternion()).copy(cq);
   // weight: the camera hangs back when the jet surges and trails the turn when it pulls
   const V0 = f.v.length(), k3 = cam3; if (k3.cut) { k3.v.copy(f.v); k3.acc.set(0, 0, 0); k3.off.set(0, 0, 0); k3.bank = k3.back = 0; } a.subVectors(f.v, k3.v).divideScalar(Math.max(dt, .004)); k3.v.copy(f.v); if (a.lengthSq() < 9e4) k3.acc.lerp(a, 1 - Math.exp(-dt * 7));
-  if (!inside && assist) { a.set(1, 0, 0).applyQuaternion(f.q).applyQuaternion(q.copy(cq).invert()); b.set(0, 1, 0).applyQuaternion(f.q).applyQuaternion(q); const bk = Math.atan2(a.y, Math.hypot(a.x, a.z)) * (b.y < 0 ? .4 : 1); k3.bank += (cl(bk, -1.3, 1.3) * .20 - k3.bank) * (1 - Math.exp(-dt * 3.2)); cq.multiply(q.setFromAxisAngle(up.set(0, 0, 1), k3.bank)); } else k3.bank = 0;
+  if (!inside && assist && !m.ctl.manualPitch) { a.set(1, 0, 0).applyQuaternion(f.q).applyQuaternion(q.copy(cq).invert()); b.set(0, 1, 0).applyQuaternion(f.q).applyQuaternion(q); const bk = Math.atan2(a.y, Math.hypot(a.x, a.z)) * (b.y < 0 ? .4 : 1); k3.bank += (cl(bk, -1.3, 1.3) * .20 - k3.bank) * (1 - Math.exp(-dt * 3.2)); cq.multiply(q.setFromAxisAngle(up.set(0, 0, 1), k3.bank)); } else k3.bank = 0;
   if (look.lengthSq() > 0) { q.setFromEuler(eul.set(look.y, look.x, 0)); cq.multiply(q); } if (back) { q.setFromAxisAngle(up.set(0, 1, 0), Math.PI); cq.multiply(q); } if (back !== !!k3.wasBack) { k3.wasBack = back; gfx.reset(); }
   zoom += ((pad.zoom || held('zoom') ? 1 : 0) - zoom) * Math.min(1, dt * 9); const agl = f.p.y - Math.max(0, groundAt(f.p.x, f.p.z)), low = cl(1 - agl / 220, 0, 1) * cl((V0 - 120) / 200, 0, 1), buf = cl((f.g - 6) / 3, 0, 1) * .14 + (m.firing ? .15 : 0) + f.stall * .5 + f.ab * .05 + low * .10 + cl((V0 - 300) / 250, 0, 1) * .05 + cl((f.mach - .94) * 8, 0, 1) * cl((1.06 - f.mach) * 8, 0, 1) * .25, sh = buf * .012, n = k => Math.sin(T * (61 + k * 17)) * .6 + Math.sin(T * (97 + k * 29)) * .4;
   if (inside) { C.near = .12; const e = I.pilot[0]; cp.set(e[0], e[1] + .06, e[2] - .04).applyQuaternion(f.q).add(f.p); C.position.copy(cp); cockpit.visible = true; cockpit.position.copy(cp); cockpit.quaternion.copy(f.q); cockpit.look(m.type); cockpit.draw(T, m, game, f.J.tag); gfx.near = 14; }
@@ -175,7 +193,7 @@ function frame(dt) {
   const F = gfx.finalU, m = game.me; F.uHit.value *= Math.exp(-dt * 3); if (m) { const g = m.alive ? m.fl.g : 1; gload += ((g > 7.2 ? (g - 7.2) * .28 : 0) - gload) * Math.min(1, dt * (g > 7.2 ? .28 : 1.4)); F.uG.value = cl(gload * .75, 0, .42); F.uRed.value += ((g < -1.8 ? cl((-1.8 - g) * .5, 0, .7) : 0) - F.uRed.value) * Math.min(1, dt); F.uSpeed.value = m.alive ? cl((m.fl.v.length() - 330) / 200, 0, 1) * .7 + m.fl.ab * .1 : 0;
     let fly = 0, rate = 1; for (const e of game.jets.values()) if (e !== m && e.alive) { a.subVectors(e.fl.p, gfx.camera.position); const D = a.length(), r = b.subVectors(e.fl.v, m.fl.v).dot(a) / Math.max(1, D), g = 1.1 / (1 + (D / 130) ** 1.6); if (g > fly) { fly = g; rate = 340 / cl(340 + r, 90, 900); } }
     audio.engine({ thr: m.fl.eng, ab: m.fl.ab, speed: m.fl.v.length(), inside: opt.cam === 1, fly, flyRate: rate, gun: m.firing, dead: !m.alive || menuOpen && !net }); audio.tones({ seek: m.alive && !menuOpen ? m.lock.p : 0, locked: m.alive && m.lock.on && !menuOpen, warn: m.alive ? hud.warn : 0 }); voiceT -= dt; if (m.alive && voiceT <= 0) { if (hud.pull) { audio.say('Pull up'); voiceT = 2; } else if (hud.inc) { audio.say('Missile, missile'); voiceT = 2.6; } else if (m.hp < 25 && !m.said) { audio.say('Warning, damage critical'); m.said = 1; voiceT = 3; } } if (m.hp > 60) m.said = 0; }
-  gfx.render(dt); if (state === 'play') { if (menuOpen) hud.c.clearRect(0, 0, 1e4, 1e4); else { if (!locked() && !pad.on) { hud.hint = 1; } else hud.hint = 0; hud.draw(dt, { aim, stick, assist: opt.ctl === 'assist' && !pad.on, look: held('look'), t: T }); } boardT -= dt; if (boardT < 0) { boardT = .4; if (!$('board').hidden) board(); status(); } }
+  gfx.render(dt); if (state === 'play') { if (menuOpen) hud.c.clearRect(0, 0, 1e4, 1e4); else { if (!locked() && !pad.on) { hud.hint = 1; } else hud.hint = 0; hud.draw(dt, { aim, stick, assist: opt.ctl === 'assist' && !pad.on && !m.ctl.manualPitch, look: held('look'), t: T }); } boardT -= dt; if (boardT < 0) { boardT = .4; if (!$('board').hidden) board(); status(); } }
 }
 // Automatic quality: start high, step down only while it is slow, and undo any step that did not make frames arrive faster.
 function adapt(ms) {

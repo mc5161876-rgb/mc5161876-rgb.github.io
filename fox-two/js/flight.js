@@ -24,22 +24,27 @@ export function stepFlight(s, c, dt, dmg = 0) {
   // aerodynamics
   const CL = liftC(s.aoa), wave = wv * (.021 * cl((s.mach - .88 + .12 * (J.wave > 3)) / .2, 0, 1) - .006 * cl(s.mach - 1.2, 0, 1)), brake = .16 * (vec || c.thr < .03 ? 1 : c.brk || 0);
   const CD = J.cd0 + wave + brake + .02 * dmg + .115 * CL * CL + .9 * Math.max(0, Math.abs(s.aoa) - .44) + 1.1 * s.beta * s.beta;
+  // Arcade turn assist adds curvature to the actual flight path on a committed pull.
+  // Leave light aiming, negative pitch, AI and the brake + burner pivot alone.
+  const pull = c.pilot && !vec ? smooth(.25, .95, c.pitch) : 0;
+  const turn = pull * (.32 * J.rate) * (.7 + .3 * smooth(45, J.corner[0], s.ias))
+    * (1 - .58 * smooth(J.corner[1], 380, s.ias)) * (1 - .44 * dmg);
   const lift = Q * S * CL * (1 - .15 * dmg), drag = Q * S * CD, side = -Q * S * 2.2 * s.beta;
   F.copy(s.v).multiplyScalar(-drag / V).addScaledVector(f, th * Math.cos(.0)); // drag + thrust
-  const vd = L.copy(s.v).divideScalar(V); lx.copy(u).addScaledVector(vd, -u.dot(vd)).normalize(); F.addScaledVector(lx, lift).addScaledVector(r, side);
+  const vd = L.copy(s.v).divideScalar(V); lx.copy(u).addScaledVector(vd, -u.dot(vd)).normalize(); F.addScaledVector(lx, lift + MASS * V * turn).addScaledVector(r, side);
   const nzAero = (lift + th * Math.sin(s.aoa)) / (MASS * G); s.g += (nzAero - s.g) * Math.min(1, dt * 12);
   F.divideScalar(MASS); F.y -= G; s.v.addScaledVector(F, dt); s.p.addScaledVector(s.v, dt);
   // fly-by-wire: stick asks for g, limited by structure and angle of attack
   const nzMax = J.g * (1 - .3 * dmg), gain = cl(2.2 + V / 90, 2, 5.2);
   const auth = cl(Q / 9000, vec ? .6 : c.pilot ? .30 : .12, 1);
-  const path = (nzAero - u.y) * G / (c.pilot ? Math.max(V, 40) : V);
+  const path = turn + (nzAero - u.y) * G / (c.pilot ? Math.max(V, 40) : V);
   const loadLimit = vec ? 0 : Math.max(0, nzAero - nzMax) * .5;
   const response = c.pilot ? Math.min(1, Math.abs(c.pitch) * 3) : 0;
   let qC;
   if (c.pilot) {
     // Peak lift is at .42 rad. Ease off as the wings lose authority, even on burner.
     // Braking on burner deliberately trades airspeed for nose authority.
-    const limit = .24 + .165 * smooth(55, J.corner[0] - 10, s.ias);
+    const limit = .32 + .085 * smooth(45, J.corner[0] - 10, s.ias);
     const up = vec ? J.post : limit, down = vec ? .35 : Math.min(.35, limit);
     const range = c.pitch >= 0 ? nzMax - u.y : .7 * nzMax + u.y;
     const stick = c.pitch * (1 + .7 * (1 - Math.abs(c.pitch)));
