@@ -317,7 +317,8 @@ th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:74px}
   #tabs button{font-size:13px}
 }
 @media(pointer:coarse) and (hover:none){
-  #phone{display:block;margin:12px 0 0;padding:7px 10px;color:white;background:#061825c7;border-radius:6px;text-align:center;font-size:13px}
+  #rtc{padding-top:0}
+  #phone{display:block;margin:10px 0;padding:6px 0;color:white;background:#061825c7;border-radius:6px;text-align:center;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -360,7 +361,6 @@ th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:74px}
     </nav>
     <label id="who"><svg aria-hidden="true" class="icon"><use href="#i-pilot"/></svg><input id="name" maxlength="16" autocomplete="off" aria-label="Pilot name" spellcheck="false" placeholder="Pilot name"><svg aria-hidden="true" class="icon"><use href="#i-edit"/></svg></label>
   </header>
-  <p id="phone">Use a computer with a keyboard and mouse or controller to fly.</p>
   <div id="tab-play" role="tabpanel" aria-labelledby="play-tab">
     <div class="stage">
       <div id="act">
@@ -368,6 +368,7 @@ th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:74px}
         <h2 id="head" tabindex="-1" hidden></h2>
         <p id="context" hidden></p>
         <section id="lobby">
+          <p id="phone">Flying requires a keyboard or controller.</p>
           <div id="rtc">
             <h2 class="eyebrow">Select mode</h2>
             <div class="stack">
