@@ -27,7 +27,7 @@ export function stepFlight(s, c, dt, dmg = 0) {
   // Arcade turn assist adds curvature to the actual flight path on a committed pull.
   // Leave light aiming, negative pitch, AI and the brake + burner pivot alone.
   const pull = c.pilot && !vec ? smooth(.25, .95, c.pitch) : 0;
-  const turn = pull * (.32 * J.rate) * (.7 + .3 * smooth(45, J.corner[0], s.ias))
+  const turn = pull * J.turnAssist * (.7 + .3 * smooth(45, J.corner[0], s.ias))
     * (1 - .58 * smooth(J.corner[1], 380, s.ias)) * (1 - .44 * dmg);
   const lift = Q * S * CL * (1 - .15 * dmg), drag = Q * S * CD, side = -Q * S * 2.2 * s.beta;
   F.copy(s.v).multiplyScalar(-drag / V).addScaledVector(f, th * Math.cos(.0)); // drag + thrust
