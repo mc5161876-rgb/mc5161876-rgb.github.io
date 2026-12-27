@@ -12,7 +12,7 @@
   // Keep imports and early requests identical. WebKit can retain a failed module
   // preload across a reload, so a deliberate retry gets fresh module URLs.
   const url = new URL(location.href);
-  const version = '?v=16' + (url.searchParams.has('_retry') ? '-' + Date.now() : '');
+  const version = '?v=17' + (url.searchParams.has('_retry') ? '-' + Date.now() : '');
   if (url.searchParams.has('_retry')) {
     url.searchParams.delete('_retry');
     history.replaceState(null, '', url);
@@ -46,202 +46,451 @@
 @font-face{font-family:B612;src:url(assets/fonts/b612.woff2) format("woff2");font-display:swap}
 @font-face{font-family:B612;src:url(assets/fonts/b612-bold.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Saira Condensed";src:url(assets/fonts/saira-condensed-bold.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{color-scheme:dark;--ink:#f3f7f6;--dim:#b9cbd2;--sea:#0a2230;--line:#ffffff2e;--hot:#ff6a3d}
+:root {
+  color-scheme:dark; --ink:#f7fafe; --dim:#c2d2df; --line:#c2daef36; --panel:#081725f2;
+  --hot:#ffbd45; --shade:#020b16; --muted:#94acbf;
+  --pad:clamp(24px,4.6vw,100px); --gap:clamp(8px,1.25vh,16px);
+  --display:"Saira Condensed","Arial Narrow",sans-serif;
+  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:#12384d;color:var(--ink);font:16px/1.5 B612,"Segoe UI",system-ui,sans-serif}
-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#102435;color:var(--ink);font:16px/1.45 var(--sans)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{cursor:crosshair}
+[hidden],.icons{display:none!important}
+.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+h1,h2,h3,p,dl,dd,fieldset,legend{margin:0;padding:0;border:0}
+h2{font-size:clamp(26px,3.5vh,38px);letter-spacing:-.035em;line-height:1.13}
+h3{font-size:18px}p{color:var(--dim)}a{color:#a9dfff}
+.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input,select{font:inherit;color:inherit;min-height:42px;margin:0;accent-color:var(--hot)}
+button,select,summary,input[type=radio],input[type=range],input[type=checkbox]{cursor:pointer}
+button,select,input:not([type=checkbox],[type=radio],[type=range]){
+  background:#15293be6;border:1px solid var(--line);border-radius:8px;padding:8px 14px
+}
+button{font-size:15px;font-weight:620;display:inline-flex;align-items:center;justify-content:center;gap:9px;line-height:1.3;transition:background-color .15s,border-color .15s,color .15s}
+button:hover,.seg label:hover,.jet:hover,select:hover{border-color:#d5e4f190;background-color:#294254}
+:focus-visible,.jet:has(:focus-visible),.seg label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}
+button:active:not(:disabled){filter:brightness(.91)}
+button:disabled{opacity:.6;cursor:wait}
+.go{color:#151b21;background:var(--hot);border-color:var(--hot);font-weight:720}
+.go:hover{background:#ffcf71;border-color:#ffcf71}
+.plain{padding:0;background:transparent;border:0;color:var(--dim);font-size:14px}
+.plain:hover,#tabs button:hover{background:transparent;color:white}
+.plain:hover{text-decoration:underline;text-underline-offset:4px}
+input::placeholder{color:#cad7e2}
+label,legend{color:var(--dim);font-size:14px;font-weight:550}
+input:not([type=checkbox],[type=radio]),select{width:100%;display:block;margin-top:6px}
+select{font-size:15px;color:var(--ink)}
+input[type=range]{min-height:22px}
+input[type=checkbox]{width:18px;height:18px;min-height:18px;flex:none}
+.check{display:flex;gap:10px;align-items:center}
+output{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.stack{display:grid;gap:var(--gap)}
+.caption,.eyebrow{font-size:12px;text-transform:uppercase;line-height:1.3;font-weight:720;letter-spacing:.16em;color:var(--dim)}
+.eyebrow{display:flex;align-items:center;gap:11px;color:#f2f6fb}
+.eyebrow:before{content:"";display:block;width:24px;height:2px;background:var(--hot)}
+kbd{font:600 .87em/1.4 var(--sans);background:#ffffff12;color:#fff;padding:.12em .42em;white-space:nowrap;border-radius:4px;border:1px solid var(--line)}
+/* The scene is a live flypast. Darken the edges beneath text only. */
 body:not(.rendered){background:#0a2230 url(assets/menu/poster.webp) center / cover no-repeat}
-body:not([data-state]) #menu,.launching #menu{visibility:hidden}
-#load{position:fixed;z-index:5;right:3.4vw;top:3.6vh;max-width:92vw;width:245px;display:grid;gap:7px;padding:10px 14px;background:#041825c7;font-size:14px}
+body:not([data-state]) #menu,#menu[inert]{visibility:hidden}
+#menu{position:fixed;inset:0;overflow:auto;z-index:4;
+  background:linear-gradient(0deg,#04101efc,rgba(4,16,30,.89) 14%,transparent 40%),
+    linear-gradient(90deg,#04101eef,#061320b0 22%,transparent 54%),
+    linear-gradient(180deg,#04101ef7,rgba(4,16,30,.51) 10%,transparent 26%)}
+[data-state=play] #menu,#menu:not([data-tab=play]){background:linear-gradient(90deg,#04101ef2,#07152299),linear-gradient(0deg,#04101eef,transparent 45%,#04101eb0)}
+.panel{display:flex;flex-direction:column;min-height:100%;padding:0 var(--pad)}
+.top{display:flex;align-items:center;gap:clamp(32px,5.6vw,120px);min-height:clamp(76px,10.8vh,116px);border-bottom:1px solid #deebff30}
+h1{line-height:0}
+#home{padding:0;border:0;background:none;gap:12px;filter:drop-shadow(0 2px 4px #03111f44)}
+.wing{width:clamp(31px,3vw,52px);color:var(--hot)}
+[data-logo] svg{width:clamp(108px,9.5vw,178px);display:block;transform:skewX(-8deg)}
+#tabs{display:flex;align-self:stretch;gap:clamp(20px,2.8vw,52px)}
+#tabs button{background:none;border:0;padding:0 2px;color:#d8e3ea;position:relative;font-size:clamp(14px,1.1vw,19px);font-weight:570;text-shadow:0 1px 6px #03152460}
+#tabs button[aria-selected=true]{color:white;font-weight:750}
+#tabs button[aria-selected=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--hot)}
+#who{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 13px;background:#08172580;border:1px solid var(--line);border-radius:8px;cursor:text}
+#who:focus-within{outline:2px solid var(--hot)}
+#who input{border:0;outline:0;background:none;padding:0;min-height:39px;margin:0;color:white;width:clamp(100px,8.2vw,168px);font-size:14px;text-overflow:ellipsis}
+#who .icon:first-child{color:var(--ink);width:21px;height:21px}
+#who .icon:last-child{width:15px;color:var(--dim)}
+#phone{display:none}
+#tab-play{flex:1;display:flex;flex-direction:column}
+.stage{flex:1;display:flex;align-items:center;position:relative;padding:clamp(18px,3vh,46px) 0}
+#act,#specs{width:clamp(312px,27.4vw,470px);flex:none;z-index:1}
+#rtc h2{margin:0 0 clamp(14px,2.3vh,30px)}
+.mode{width:100%;display:flex;align-items:center;justify-content:flex-start;min-height:clamp(66px,9.2vh,108px);padding:10px clamp(16px,1.5vw,27px);gap:clamp(15px,1.5vw,28px);text-align:left;border-radius:10px;box-shadow:0 4px 14px #02122114}
+.mode:not(.go){background:#0b1b2cd9;border-color:#d1e3f341}
+.mode:not(.go):hover{background:#20384df2;border-color:#d3eaff99}
+.mode b,.mode small{display:block}
+.mode b{font-size:clamp(17px,1.4vw,26px);font-weight:680;letter-spacing:-.015em}
+.mode small{font-size:clamp(13px,1vw,18px);font-weight:460;margin-top:4px;color:var(--dim)}
+.mode.go small{color:#3d2b09}
+.mode>.icon:first-child{width:clamp(24px,2vw,34px);height:auto;aspect-ratio:1;stroke-width:1.65}
+.mode>.icon:last-child{margin-left:auto;width:18px;opacity:.8}
+#join-room{margin-top:var(--gap);padding-inline:3px;color:#f3f8fc}
+#join-room .icon{width:18px}
+#orbit{flex:1;align-self:stretch;display:flex;align-items:end;justify-content:end;cursor:grab;touch-action:none}
+#orbit:active{cursor:grabbing}
+#orbit span{display:flex;gap:9px;align-items:center;color:#e2ebf1;font-size:13px;font-weight:540;user-select:none;text-shadow:0 1px 5px #031524}
+[data-state=play] #orbit,body:not(.rendered) #orbit{visibility:hidden}
+/* Aircraft stay selectable while setting rules and comparing specs. */
+#dock{display:grid;grid-template-columns:30% 1fr;gap:3.5%;align-items:center;padding:clamp(18px,3.3vh,45px) 0 clamp(23px,4.5vh,56px);border-top:1px solid var(--line)}
+#jetname{font:700 clamp(36px,3.2vw,64px)/1 var(--display);letter-spacing:.005em;margin:7px 0 4px}
+#about>div:not(.caption){display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#role,#jetswap{font-size:clamp(14px,1vw,18px);color:var(--dim)}
+#inspect{min-height:28px;color:var(--hot);gap:6px}
+#inspect .icon{width:16px}
+#jetswap{color:var(--hot);font-size:13px;font-weight:600}
+#jets{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(8px,1vw,20px)}
+.jet{position:relative;display:grid;grid-template-rows:1fr auto;place-items:center;align-content:center;padding:7px 9px 10px;background:linear-gradient(155deg,#263f549c,#192b3f99);border:1px solid var(--line);border-radius:9px;cursor:pointer;transition:background-color .15s,border .15s}
+.jet img{height:clamp(52px,min(5vw,8.5vh),104px);width:96%;object-fit:contain;filter:drop-shadow(0 5px 4px #010a147a);pointer-events:none}
+.jet b{font-weight:660;font-size:clamp(14px,1.15vw,20px);color:#f4f9ff}
+.jet:has(:checked){background:linear-gradient(140deg,#e4a84130,#f2bd573d);border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+.jet:has(:checked) b{color:var(--hot)}
+.jet:has(:checked):after{content:"✓";position:absolute;top:6px;right:6px;background:var(--hot);color:var(--shade);width:18px;text-align:center;font:bold 13px/18px var(--sans);border-radius:50%}
+.jet input,.seg input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;margin:0}
+/* Secondary screens */
+#menu:not([data-screen=home]) #act,#specs,.pane{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:clamp(20px,2.15vw,38px);box-shadow:0 15px 40px #020d1c30}
+#menu:not([data-screen=home]) #act,#specs{display:grid;gap:14px;width:clamp(360px,31vw,510px);font-size:14px}
+#act>.plain,#specs>.plain{justify-self:start;min-height:30px}
+#act>.go,#join,#practice{min-height:48px;font-size:17px}
+#act:has(>#leave:not([hidden])) #leave{justify-self:center}
+#head:focus{outline:none}
+#code{font-size:22px;font-weight:bold;letter-spacing:.25em;text-transform:uppercase;margin-top:12px}
+#code2,#code3{display:block;font-size:26px;color:var(--ink);letter-spacing:.14em}
+#link:not(.manual){position:absolute;opacity:0;width:1px;height:1px;min-height:0;pointer-events:none}
+#invite .row:has(.manual){display:grid}
+#here{font-size:13px;margin-top:8px}
+summary{position:relative;list-style:none;padding:12px 28px 12px 0;font-size:15px;font-weight:650}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";position:absolute;top:18px;right:5px;width:7px;height:7px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg)}
+[open]>summary:after{transform:rotate(225deg);top:22px}
+details{border-top:1px solid var(--line)}
+summary:hover{color:var(--hot)}
+#rules{display:block;font-weight:450;color:var(--dim);font-size:13px;margin-top:2px}
+#match[open] #rules{display:none}
+.seg legend{font-size:13px;margin-bottom:6px}
+.seg>div,.choices{display:flex;gap:4px}
+.seg label,.choices button{position:relative;flex:1;display:grid;place-items:center;color:var(--dim);text-align:center;border:1px solid #ffffff1f;border-radius:6px;background-color:#213448;min-height:36px;font-size:13px;font-weight:580;padding:4px}
+.seg label:has(:checked),.choices [aria-pressed=true]{background:#eaf3fa;color:#081521;font-weight:750;box-shadow:inset 0 -3px var(--hot)}
+.seg label:has(:checked):after,.choices [aria-pressed=true]:after{content:"";position:absolute;top:3px;right:3px;width:3px;height:6px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#jetstats{display:grid;gap:14px}
+#jetstats div{display:grid;grid-template-columns:5.2em 1fr;gap:12px;align-items:center}
+#jetstats dd{display:grid;grid-template-columns:1fr 3.8em;align-items:center}
+#jetstats span{height:6px;border-radius:3px;background:#314356}
+#jetstats i{display:block;height:100%;background:var(--hot);border-radius:3px}
+#jetstats b{text-align:right;font-variant-numeric:tabular-nums}
+#weapons{padding-top:12px;border-top:1px solid var(--line)}
+.pane{margin:auto;position:relative;width:min(100%,860px);font-size:15px}
+.panel:has(.pane:not([hidden])){padding-bottom:24px;gap:24px}
+.pane-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.pane-head .icon{width:24px;height:24px}
+.pane-head button{min-width:40px}
+.pane-head .go{margin-left:auto}
+.pane details p{line-height:1.8;margin:0 0 16px}
+#tab-settings{width:min(100%,520px)}
+#tab-settings .stack{gap:23px}
+#tab-settings details,#practice{margin-top:22px}
+#tab-settings details .stack{gap:12px;font-size:14px}
+#tab-settings details p{margin:0}
+.lessons{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(15px,2.5vw,45px);margin-bottom:24px}
+.lessons h3{color:var(--hot);margin-bottom:8px}
+.lessons p{font-size:15px;line-height:1.75}
+#tab-controls{width:min(100%,910px)}
+.control-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:clamp(24px,3.3vw,60px)}
+.control-grid .stack{align-content:start;gap:17px}
+.bind,.pairs{display:grid;align-items:center;gap:6px;font-size:14px}
+.bind{grid-template-columns:1fr repeat(2,minmax(0,26%));margin-top:6px}
+.key{min-height:32px;font-size:13px;padding:5px;overflow-wrap:anywhere}
+.none{color:var(--muted);background:#182e40}
+.none:empty:before{content:"+";font-weight:400}
+.wait,.bad{color:var(--hot);border-color:var(--hot)}
+.pairs{grid-template-columns:1fr 1fr;gap:12px;padding-top:16px}
+.pairs dd{text-align:right;color:var(--dim)}
+#bindsay,#ctrlnote,#steer-note{font-size:13px;color:var(--dim)}
+#bindsay{margin-top:14px}
+#ctrlnote{color:var(--muted);font-size:12px}
+/* Loading, connection and in-flight scoreboard */
+#load{position:fixed;z-index:5;top:0;left:0;width:100%;font-size:15px}
+#step,#cancel,#brief{display:none}
+.track{height:3px;background:#ffffff22}
+#bar{width:0;height:100%;background:var(--hot);transition:width .18s}
+.launching #load,#load:has(#retry:not([hidden])){height:100%;display:grid;align-content:center;justify-content:center;gap:18px;padding:6vw;background:linear-gradient(90deg,#05121ff2,#061a26bb)}
+#load>*{max-width:min(500px,88vw)}
+.launching #brief,.launching #cancel,.launching #step,#load:has(#retry:not([hidden])) #step{display:block}
+#brief h2{font:700 52px/1.1 var(--display);margin:14px 0}
+#brief p{line-height:1.9}
 #step{color:var(--ink)}
-#cancel,#brief{display:none}
-.launching #load,#load:has(#retry:not([hidden])){inset:0;background:linear-gradient(90deg,#061a26dd,transparent),linear-gradient(transparent 20%,#061a26ed);width:100%;max-width:none;align-content:end;padding:6vw;gap:18px;font-size:16px}
-.launching #brief,.launching #cancel{display:block}
-#load>*{width:min(520px,100%)}
-#brief h2{font:700 44px/1.15 "Saira Condensed",sans-serif;margin:0 0 12px}
-#brief p{color:var(--ink);line-height:1.9}
-#retry,#cancel{width:auto;justify-self:start}
-@media(max-width:1030px){body:not(.launching) #load:has(#retry[hidden]){top:0;right:0;left:0;width:100%;max-width:none;padding:0}body:not(.launching) #load:has(#retry[hidden]) #step{position:absolute;clip-path:inset(100%)}}
-h1{margin:0;line-height:0}h1 svg{display:block;width:100%;height:auto;overflow:hidden}
-.track{height:4px;background:#ffffff33}
-#bar{height:100%;width:0;background:var(--hot)}
-#menu{position:fixed;inset:0;overflow:auto;z-index:4;background:linear-gradient(90deg,#061a26d9,#061a2600 48%),linear-gradient(#061a2699,#061a2600 18%,#061a2600 50%,#061a26b3 74%,#061a26e6)}
-#menu[data-tab=controls],#menu[data-tab=settings],#menu[data-tab=how]{background:linear-gradient(90deg,#061a26f0 0,#061a26e0 620px,#061a2640 920px)}
-[data-state=play] #menu[data-tab=play]{background:#061a26c4}
-.panel{min-height:100%;padding:clamp(18px,3.6vh,36px) clamp(18px,3.4vw,52px);display:grid;grid-template-rows:auto 1fr;gap:clamp(16px,3vh,30px)}
-p{margin:0;color:var(--dim)}
-button,input,select{font:inherit;color:inherit;border-radius:0;min-height:44px}
-button{border:1px solid var(--line);background:#0b2938b3;padding:8px 18px;cursor:pointer}
-button:hover{background:#1d4558}
-:focus-visible{outline:2px solid #fff;outline-offset:2px}
-/* the big actions share the 45 degree corner of the painted lettering */
-.big{display:block;width:100%;border:0;padding:12px 30px 12px 20px;text-align:left;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%);background:#e9f1f226}
-.big b{display:block;font:700 30px/1.1 "Saira Condensed","Arial Narrow",sans-serif}.big span{font-size:14px;color:var(--dim)}
-.big:hover{background:#e9f1f240}.big:focus-visible{outline-offset:-4px}
-.big.go,.go{background:var(--hot);border-color:var(--hot);color:#1c0a03}.big.go span{color:#3a1406}.big.go:hover,.go:hover{background:#ff8a63}.big.go:focus-visible{outline-color:#1c0a03}
-.plain{border:0;background:none;padding:8px 0;text-align:left;text-decoration:underline;text-underline-offset:4px;color:var(--ink);justify-self:start}.plain:hover{background:none;color:var(--hot)}
-input:not([type=range],[type=checkbox],[type=radio]),select{width:100%;border:1px solid var(--line);background:#04141ecc;padding:8px 12px}
-input::placeholder{color:#8fa7b1}
-select option{background:#0a2230}
-label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
-input[type=range]{width:100%;accent-color:var(--hot);min-height:36px}
-.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.quick .big{padding:10px 4px 10px 12px}.quick b{font-size:22px}.quick span{font-size:13px}
-.row{display:flex;gap:8px}.row>:first-child{flex:1}
-.check{display:flex;align-items:center;gap:10px}.check input{width:20px;min-height:20px;accent-color:var(--hot)}
-.stack{display:grid;gap:10px;align-content:start}
-details{border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;min-height:32px;font-weight:700}
-details>div{padding-top:12px}
-.top{display:flex;align-items:center;gap:clamp(18px,4vw,60px);flex-wrap:wrap}
-.top h1{width:clamp(170px,17vw,250px)}
-#tabs{display:flex;gap:4px}
-#tabs button{border:0;border-bottom:3px solid transparent;background:none;padding:8px 14px;color:var(--ink);text-shadow:0 1px 6px #061a26}
-#tabs button:hover{border-bottom-color:#ffffff66}#tabs [aria-selected=true]{font-weight:700;border-bottom-color:var(--hot)}
-#resume{margin-left:auto;font-weight:700;padding:8px 26px}
-.pane{display:grid;gap:22px;align-content:start;width:min(540px,100%)}
-#tab-play{width:auto;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-content:stretch;align-items:end}
-#act{display:grid;gap:14px}
-h2{margin:14px 0 2px;font-size:16px}#binds h2:first-child{margin-top:0}
-#here{font-size:14px}#match{border:0;padding:0}#match summary{line-height:1.35}#rules{display:block;margin-left:1.15em;font-weight:400;font-size:14px;color:var(--dim)}#match[open] #rules{display:none}h2.t{outline:0;margin:0;font:700 36px/1.05 "Saira Condensed","Arial Narrow",sans-serif}
-#link{font-size:14px;color:var(--dim)}#code2{color:var(--ink);letter-spacing:.08em}
-.seg{border:0;margin:0;padding:0}.seg legend{padding:0 0 5px;font-size:14px;color:var(--dim)}
-.seg div{display:flex;gap:2px}
-.seg label{flex:1 1 auto;position:relative;display:grid;place-items:center;min-height:40px;padding:4px 8px;background:#0b2938cc;color:var(--ink);cursor:pointer;text-align:center;line-height:1.2}
-.seg input{position:absolute;inset:0;opacity:0;min-height:0;margin:0;cursor:pointer}
-.seg label:hover{background:#1d4558}.seg label:has(:checked){background:var(--ink);color:#0a2230;font-weight:700}.seg label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px;z-index:1}
-#dock{display:grid;gap:16px;min-width:0}
-#about{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:8px 40px;align-items:end}
-#about h2{margin:0;font:700 40px/1 "Saira Condensed","Arial Narrow",sans-serif}#about p{color:var(--ink);text-shadow:0 1px 8px #061a26}
-#jetnote{max-width:52ch;margin-top:6px}#jetswap{color:var(--hot)!important;font-weight:700}
-fieldset#rail{border:0;margin:0;padding:0;min-width:0}
-#rail legend{padding:0 0 6px;font-size:14px;color:var(--dim)}
-#jets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.jet{position:relative;display:block;padding:8px 12px 10px;background:#0b2938b3;cursor:pointer;line-height:1.3;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%);border-bottom:4px solid #ffffff2e}
-.jet b{display:block;font:700 26px/1.1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink)}.jet span{font-size:13px}
-.jet img{display:block;width:100%;height:auto;aspect-ratio:2.4;transition:transform .25s ease;opacity:.72}
-.jet input{position:absolute;opacity:0;inset:0;min-height:0;z-index:1;cursor:pointer;margin:0}
-.jet:hover{background:#1d4558cc}.jet:hover img{opacity:1}
-.jet:has(:checked){background:#f3f7f62e;border-bottom-color:var(--hot);color:var(--ink)}.jet:has(:checked) img{opacity:1;transform:scale(1.06)}
-.jet:has(:checked)::after{content:"✓";position:absolute;left:7px;top:4px;color:#fff;font-size:15px;line-height:1;font-weight:700;text-shadow:0 1px 3px #061a26}
-.jet:has(:focus-visible){outline:2px solid #fff;outline-offset:-5px}
-dl#jetstats{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:14px;text-shadow:0 1px 6px #061a26}
-dt{font-weight:400;white-space:nowrap}dd{margin:0}
-#jetstats dd{align-self:center;display:grid;grid-template-columns:repeat(10,1fr);gap:2px}#jetstats i{height:9px;background:#ffffff33}#jetstats i.on{background:var(--ink)}
-#phone{display:none;color:var(--ink);background:#7a2a10;padding:10px 14px}
-@media (hover:none) and (pointer:coarse){#phone{display:block}}
-@media (max-width:960px){#tab-play{grid-template-columns:1fr;align-items:start}#dock{order:1}#about{grid-template-columns:1fr}#jets{display:flex;overflow-x:auto}.jet{flex:0 0 150px}.top h1{width:150px}#menu,#menu[data-tab=play]{background:#061a26b8}#tabs{flex-wrap:wrap}#tabs button{padding:8px 10px}}
-@media (min-width:961px) and (max-width:1320px){#tab-play{grid-template-columns:minmax(270px,30%) minmax(0,1fr);gap:28px}#about{grid-template-columns:minmax(0,1fr) minmax(190px,36%);gap:8px 24px}#jetnote{font-size:14px}.jet span{display:none}}
-@media (min-width:961px) and (max-height:760px){.jet span{display:none}.big{padding-block:8px}.jet{padding-block:5px 6px}#about h2{font-size:32px}#act{gap:9px}#act .stack{gap:7px}.seg legend{float:left;width:112px;padding:8px 8px 0 0;font-size:13px;line-height:1.2}.seg label{min-height:36px;font-size:13px;padding:2px 5px}.t{font-size:30px!important}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-#binds{display:grid;gap:6px}.bind{display:grid;grid-template-columns:1fr 112px 112px;gap:6px;align-items:center;font-size:14px;line-height:1.25}
-.key{min-height:36px;padding:4px 6px;font-size:13px;background:#04141ecc}.key.none{color:var(--dim);border-style:dashed}.key.bad{color:var(--hot);border-color:var(--hot)}.key.wait{background:var(--hot);border-color:var(--hot);color:#1c0a03;font-weight:700}
-#bindsay{position:sticky;bottom:0;background:#061a26;color:var(--ink);padding:10px 12px;font-size:14px;border-left:3px solid var(--hot)}
-kbd{font:inherit;font-weight:700;color:var(--ink)}
-#code{text-transform:uppercase}#code::placeholder{text-transform:none}
-#board{position:fixed;inset:0;margin:auto;width:min(560px,92vw);height:max-content;background:#061a26e0;padding:20px 26px;z-index:3;pointer-events:none}
+#retry,#cancel{justify-self:start}
+#cancel kbd{margin-left:7px}
+#board{position:fixed;inset:0;margin:auto;width:min(580px,96vw);height:max-content;background:#071522f2;padding:18px 24px;border:1px solid var(--line);border-radius:12px;z-index:3;pointer-events:none}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th{font-size:13px;color:var(--dim);font-weight:400;text-align:left}td{padding:7px 0;border-top:1px solid var(--line)}
-th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:80px}.me{font-weight:700}
-#net{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:13px;color:#e4efec;text-shadow:0 1px 3px #000;pointer-events:none;z-index:2}
-a{color:#9fd4ff}
+caption{text-align:left;font-weight:700;font-size:20px;margin-bottom:14px}
+th{font-size:13px;color:var(--dim);font-weight:450;text-align:left}
+td{padding:8px 0;border-top:1px solid var(--line)}
+th:nth-child(n+4),td:nth-child(n+4){text-align:right;width:74px}
+.me{font-weight:700;color:var(--hot)}
+.me td:first-child:before{content:"▸ "}
+#net{position:fixed;left:50%;bottom:15px;transform:translateX(-50%);font-size:13px;font-weight:600;background:#071522d4;border-radius:5px;padding:4px 10px;pointer-events:none;z-index:2}
+#net:empty,#net:has(~ #menu:not([hidden])){display:none}
+@media(max-height:770px){
+  .top{min-height:68px}.stage{padding:16px 0}
+  .mode{min-height:60px;padding-block:9px}.mode small{margin-top:2px}
+  #dock{padding:16px 0 22px}
+  #menu:not([data-screen=home]) #act,#specs{gap:10px;padding:18px 22px}
+  #match[open] summary{padding-block:8px}#match[open] summary:after{top:16px}
+  .seg legend{margin-bottom:4px}.seg label{min-height:32px}
+  #act>.go{min-height:42px}
+  .pane{padding:20px 26px}.pane-head{margin-bottom:12px}
+  .control-grid .stack{gap:12px}
+}
+@media(max-height:666px) and (min-width:821px){
+  .top{min-height:56px}#jetname{font-size:29px;margin:4px 0 0}
+  .mode{min-height:50px;padding-block:6px}.mode b{font-size:16px}
+  .mode small{font-size:12px}.jet{padding:3px 6px 6px}.jet img{height:41px}
+  #dock{padding:11px 0}.stage{padding:12px 0}#join-room{min-height:32px}
+}
+@media(max-width:1120px){
+  :root{--pad:3.5vw}
+  #dock{grid-template-columns:31% 1fr;gap:2%}.top{gap:3.75vw}
+  #about>div:not(.caption){gap:10px}#role,#inspect{font-size:13px}
+  #jetname{font-size:33px}.jet{padding:5px 4px 8px}
+  #tabs{gap:2.3vw}.jet:has(:checked):after{top:4px;right:4px;width:16px;line-height:16px}
+}
+@media(max-width:960px){
+  #who{padding:0 8px;gap:5px}#who input{width:85px;font-size:13px}
+  #who .icon:last-child{display:none}
+  #tabs{gap:16px}.top{gap:20px}#home{gap:8px}
+  #jetname{font-size:30px}.jet img{height:46px}
+  #act,#specs{width:294px}
+  .control-grid{grid-template-columns:1.6fr 1fr}
+}
+@media(max-width:820px){
+  :root{--pad:5vw}
+  .top{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding-top:10px}
+  #who{grid-column:2;grid-row:1}#who input{width:100px}
+  #tabs{grid-row:2;grid-column:1/-1;gap:0;justify-content:space-between}
+  #tabs button{font-size:14px;padding:0 2px;min-height:44px}
+  .stage{flex-direction:column;align-items:stretch;padding:0 0 12px}
+  #orbit{order:-1;min-height:clamp(155px,26vh,335px);justify-content:center}
+  #orbit span{font-size:11px}#orbit .icon{width:14px}
+  #menu{background:linear-gradient(180deg,#04101ee8,transparent 27%,#04101ed6 49%,#04101efa 70%)}
+  #menu:not([data-screen=home]) #orbit,[data-state=play] #orbit,.inspecting #orbit{display:none}
+  #menu:not([data-screen=home]) .stage,.inspecting .stage{justify-content:center;padding:16px 0}
+  #menu #tab-play #act,#menu #specs{width:100%;max-width:590px;margin-inline:auto}
+  #rtc h2{margin:4px 0 12px}
+  #rtc .stack{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mode{padding:10px 14px;gap:12px;min-height:67px}
+  .mode>.icon:last-child{display:none}
+  #join-room{margin-top:3px}
+  #dock{grid-template-columns:1fr;gap:10px;padding:12px 0 22px}
+  #about{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+  #jetname{margin:0}#about .caption{display:none}
+  #jetswap{width:100%}
+  #jets{gap:7px}.jet{padding:5px}.jet img{height:clamp(35px,8vw,60px)}
+  .jet:has(:checked):after{width:14px;line-height:14px;font-size:11px;top:2px;right:2px}
+  .panel:has(.pane:not([hidden])){gap:15px}
+  .control-grid,.lessons{grid-template-columns:1fr}
+  .control-grid .stack{gap:13px}.lessons h3{margin-bottom:4px}
+  .pane{padding:20px;margin:0 auto}
+}
+@media(max-width:600px){
+  #orbit{min-height:clamp(135px,23vh,214px)}
+  #rtc h2{display:none}#rtc{padding-top:12px}
+  .mode{flex-direction:column;align-items:flex-start;justify-content:center;position:relative;gap:6px;padding:12px}
+  .mode>.icon:first-child{width:20px}
+  .mode b{font-size:15px}.mode small{font-size:12px;line-height:1.35;margin-top:3px}
+  #join-room{font-size:13px}
+  #jetname{font-size:26px}.jet b{font-size:12px}
+  #role{display:none}
+  .pane{padding:16px}
+  #menu:not([data-screen=home]) #act,#specs{padding:16px}
+  .choices button{font-size:12px;padding:5px 2px}
+  .bind{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,27%));font-size:13px;overflow-wrap:anywhere}
+  .key{font-size:12px;padding:5px 2px}.choices{gap:2px}
+  #board{font-size:12px;padding:12px}#board td:first-child{max-width:80px;overflow-wrap:anywhere}
+  th{font-size:11px}th:nth-child(n+4),td:nth-child(n+4){width:43px}
+  #home .wing{width:25px}[data-logo] svg{width:94px}
+  #tabs button{font-size:13px}
+}
+@media(pointer:coarse) and (hover:none){
+  #rtc{padding-top:0}
+  #phone{display:block;margin:10px 0;padding:6px 0;color:white;background:#061825c7;border-radius:6px;text-align:center;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="hud"></canvas>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-duel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-fjord" viewBox="0 0 24 24"><path d="M1 18 9 4l8 14Zm12.5-6 3.3-5.5L23 18h-3M6 10l3 2 3-2M3 21h18"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 5h10m5 0h3M3 12h3m5 0h10M3 19h8m5 0h5"/><circle cx="15.5" cy="5" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="13.5" cy="19" r="2.5"/></symbol>
+  <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1m0-16a4 4 0 0 1 0 8m2 2a5 5 0 0 1 4 5v1"/></symbol>
+  <symbol id="i-join" viewBox="0 0 24 24"><path d="M14 3h6v18h-6m-6-4 5-5-5-5m5 5H2"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M4 8c-6 4 0 9 8 9s14-5 8-9M7 14l-4-1-1 4m15-7 4 1 1-4"/><path d="M12 3v18" stroke-dasharray="2 4"/></symbol>
+  <symbol id="i-pilot" viewBox="0 0 24 24"><path d="M3 13V11a9 9 0 0 1 18 0v2l-1 4-4 2-2 3h-4l-2-3-4-2zM4 10q8-3 16 0l-2 5h-3l-3-2-3 2H6zM10 17h4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 19v-5m7 5V9m7 10V4" stroke-width="3"/></symbol>
+</svg>
 <div id="load">
-  <div id="brief"><h2 id="sortie">Preparing for flight</h2><p id="flight-tip">Roll with <kbd data-bind="rollL"></kbd> and <kbd data-bind="rollR"></kbd>. Pull up with <kbd data-bind="up"></kbd>. Tap <kbd data-bind="fire"></kbd> at LOCKED to launch a missile. Hold it for cannon fire. Use <kbd data-bind="flares"></kbd> for flares.</p>
-  <p id="run-tip" hidden>Steer with <kbd data-bind="yawL"></kbd> and <kbd data-bind="yawR"></kbd>. Clear all eight gates below 300 feet for a personal best. Each miss adds five seconds. Press <kbd data-bind="retry"></kbd> to retry.</p></div>
+  <div id="brief"><div class="eyebrow">Preparing flight</div><h2 id="sortie"></h2>
+    <p id="flight-tip">Roll with <kbd data-bind="rollL"></kbd> or <kbd data-bind="rollR"></kbd>, then hold <kbd data-bind="up"></kbd> to turn.</p>
+    <p id="run-tip" hidden>Steer with <kbd data-bind="yawL"></kbd> and <kbd data-bind="yawR"></kbd>. Stay below 300 feet through all eight gates.</p>
+  </div>
   <div class="track"><div id="bar"></div></div><p id="step" role="status">Starting up</p>
-  <button class="go" id="retry" hidden>Retry</button><button class="plain" id="cancel">Cancel (Esc)</button>
+  <button class="go" id="retry" hidden>Reload game</button><button class="plain" id="cancel">Cancel <kbd>Esc</kbd></button>
 </div>
 <noscript>Enable JavaScript to play Fox Two.</noscript>
 <div id="net" role="status"></div>
-<div id="board" hidden><table><thead><tr><th>Pilot</th><th>Jet</th><th></th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="board" hidden><table><caption>Scoreboard</caption><thead><tr><th>Pilot</th><th>Jet</th><th id="team-column">Team</th><th>Kills</th><th>Losses</th></tr></thead><tbody id="rows"></tbody></table></div>
 <main id="menu" data-tab="play"><div class="panel">
-  <header class="top"><h1 data-logo="Fox Two">Fox Two</h1>
-    <div id="tabs" role="tablist"><button role="tab" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button><button role="tab" data-tab="controls" aria-controls="tab-controls" aria-selected="false">Controls</button><button role="tab" data-tab="settings" aria-controls="tab-settings" aria-selected="false">Settings</button><button role="tab" data-tab="how" aria-controls="tab-how" aria-selected="false">How to fly</button></div>
-    <button class="go" id="resume" hidden>Back to the fight</button>
+  <header class="top">
+    <h1><button id="home" aria-label="Fox Two home"><svg class="wing" viewBox="0 0 52 36" fill="currentColor" aria-hidden="true"><path d="M0 3h18l8 14 8-14h18L26 35zm12 5 9 12-6-12zm28 0h-3l-6 12z" fill-rule="evenodd"/><path d="M21 0h10l-5 10z"/></svg><span data-logo="Fox Two">Fox Two</span></button></h1>
+    <nav id="tabs" role="tablist" aria-label="Game menu">
+      <button role="tab" id="play-tab" data-tab="play" aria-controls="tab-play" aria-selected="true">Play</button>
+      <button role="tab" data-tab="how" aria-controls="tab-how" aria-selected="false">How to fly</button>
+      <button role="tab" data-tab="controls" aria-controls="tab-controls" aria-selected="false">Controls</button>
+      <button role="tab" data-tab="settings" aria-controls="tab-settings" aria-selected="false">Settings</button>
+    </nav>
+    <label id="who"><svg aria-hidden="true" class="icon"><use href="#i-pilot"/></svg><input id="name" maxlength="16" autocomplete="off" aria-label="Pilot name" spellcheck="false" placeholder="Pilot name"><svg aria-hidden="true" class="icon"><use href="#i-edit"/></svg></label>
   </header>
-  <div id="tab-play" class="pane" role="tabpanel">
-  <div id="act">
-    <p id="phone">Fox Two needs a computer with a keyboard and mouse. Open this link there to play.</p>
-    <h2 class="t" id="head" tabindex="-1" hidden></h2>
-    <label id="who">Your name<input id="name" maxlength="16" autocomplete="off" placeholder="What friends will see"></label>
-    <section id="lobby" class="stack">
-      <div id="rtc" class="stack" hidden>
-        <button class="big go" id="friends"><b>Play with friends</b><span>No bots by default · Get an invite link</span></button>
-        <button class="big" id="solo"><b>Play alone</b><span>Fight AI pilots or practice solo</span></button>
-        <div class="quick">
-          <button class="big" id="duel"><b>Quick duel</b><span>1 vs 1 · First to 3</span></button>
-          <button class="big" id="run"><b>Fjord run</b><span>8 gates · Beat the clock</span></button>
+  <div id="tab-play" role="tabpanel" aria-labelledby="play-tab">
+    <div class="stage">
+      <div id="act">
+        <button id="back" class="plain"><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg> Back</button>
+        <h2 id="head" tabindex="-1" hidden></h2>
+        <p id="context" hidden></p>
+        <section id="lobby">
+          <p id="phone">Flying requires a keyboard or controller.</p>
+          <div id="rtc">
+            <h2 class="eyebrow">Select mode</h2>
+            <div class="stack">
+              <button class="mode go" id="duel"><svg aria-hidden="true" class="icon"><use href="#i-duel"/></svg><span><b>Quick duel</b><small>Beat the AI to 3 kills</small></span><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+              <button class="mode" id="run"><svg aria-hidden="true" class="icon"><use href="#i-fjord"/></svg><span><b>Fjord run</b><small id="run-note">Race through 8 gates</small></span><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+              <button class="mode" id="solo"><svg aria-hidden="true" class="icon"><use href="#i-sliders"/></svg><span><b>Custom flight</b><small>Free flight or AI battles</small></span><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+              <button class="mode" id="friends"><svg aria-hidden="true" class="icon"><use href="#i-friends"/></svg><span><b>Play with friends</b><small>Host a private room</small></span><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+            </div>
+            <button id="join-room" class="plain"><svg aria-hidden="true" class="icon"><use href="#i-join"/></svg> Join with a code</button>
+          </div>
+          <div id="guest" class="stack" hidden>
+            <p>Room <strong id="code3"></strong></p>
+            <button class="go" id="accept">Join room <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+            <button class="plain" id="decline"><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg> Back to menu</button>
+          </div>
+          <div id="roomplay" class="stack" hidden>
+            <button class="go" id="fly">Fly with others on this page</button>
+            <button id="solo2">Custom flight</button>
+          </div>
+        </section>
+        <div id="join-form" class="stack" hidden>
+          <label>Enter the five letters from your friend<input id="code" maxlength="5" placeholder="ABCDE" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+          <button id="join" class="go">Join room <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
         </div>
-        <div class="row"><input id="code" maxlength="5" placeholder="Got a room code?" aria-label="Room code" autocomplete="off"><button id="join">Join</button></div>
+        <div id="invite" hidden>
+          <div class="row"><div><span class="caption">Room code</span><strong id="code2"></strong></div>
+            <input id="link" readonly aria-label="Invite link" tabindex="-1"><button id="copy">Copy link</button></div>
+          <p id="here" role="status">Opening room…</p>
+        </div>
+        <button class="go" id="resume" hidden>Resume</button>
+        <p id="matchnote" hidden>The host controls match rules.</p>
+        <details id="match"><summary>Match rules <span id="rules"></span></summary><div class="stack">
+          <label>Game type<select id="mode"><option value="ffa">Free for all</option><option value="teams">Teams</option><option value="coop">Co-op</option></select></label>
+          <label>AI pilots<select id="bots"><option value="0">None</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+          <label>AI skill<select id="skill"><option value="0">Rookie</option><option value="1">Veteran</option><option value="2">Ace</option></select></label>
+          <label>Kills to win<select id="limit"><option>3</option><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
+        </div></details>
+        <button class="go" id="start"><b>Fly</b><svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+        <button id="restart" hidden>Restart round</button>
+        <button id="leave" class="plain" hidden>Leave battle</button>
       </div>
-      <div id="guest" class="stack" hidden>
-        <button class="big go" id="accept"><b>Join the fight</b><span>Your friend's room is <span id="code3"></span></span></button>
-        <button class="plain" id="decline">Play something else</button>
+      <section id="specs" hidden>
+        <button id="close-specs" class="plain"><svg aria-hidden="true" class="icon"><use href="#i-back"/></svg> Back</button>
+        <h2 id="model"></h2>
+        <p id="jetnote"></p>
+        <dl id="jetstats"></dl>
+        <p id="weapons"></p>
+      </section>
+      <div id="orbit"><span><svg aria-hidden="true" class="icon"><use href="#i-orbit"/></svg> Drag to rotate</span><button id="reset-view" hidden>Reset view</button></div>
+    </div>
+    <section id="dock">
+      <div id="about" aria-live="polite">
+        <div class="caption">Your jet</div>
+        <h2 id="jetname"></h2>
+        <div><span id="role"></span><button id="inspect" class="plain" aria-expanded="false" aria-controls="specs"><svg aria-hidden="true" class="icon"><use href="#i-bars"/></svg> <span>Specs</span></button></div>
+        <p id="jetswap" hidden></p>
       </div>
-      <div id="roomplay" class="stack" hidden>
-        <button class="big go" id="fly"><b>Fly</b><span>With everyone who has this page open</span></button>
-        <button class="big" id="solo2"><b>Play alone</b><span>Fight AI pilots or practice solo</span></button>
-      </div>
+      <fieldset id="rail"><legend class="sr">Choose your jet</legend><div id="jets"></div></fieldset>
     </section>
-    <div id="invite" class="stack" hidden><p>Send this link to your friends. It puts them in your room, <b id="code2"></b>.</p><div class="row"><input id="link" readonly aria-label="Invite link"><button id="copy">Copy link</button></div><p id="here" role="status">Opening your room</p></div>
-    <p id="matchnote" hidden>The pilot who started the battle sets the match rules.</p>
-    <details id="match"><summary>Match rules <span id="rules"></span></summary><div class="stack">
-      <label>Who fights who<select id="mode"><option value="ffa">Free for all</option><option value="teams">Two teams</option><option value="coop">Us vs computer</option></select></label>
-      <label>Computer pilots<select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-      <label>Their skill<select id="skill"><option value="0">Rookie</option><option value="1">Veteran</option><option value="2">Ace</option></select></label>
-      <label>Kills to win<select id="limit"><option>3</option><option>5</option><option>10</option><option>15</option><option>25</option></select></label>
-    </div></details>
-    <button class="big go" id="start"><b>Fly</b></button>
-    <button class="plain" id="back">Back</button>
-    <button id="restart">Restart round</button>
-    <button id="leave">Leave battle</button>
   </div>
-  <section id="dock">
-    <div id="about"><div><h2 id="jetname"></h2><p id="jetnote"></p><p id="jetswap" hidden>You switch the next time you respawn.</p></div><dl id="jetstats"></dl></div>
-    <fieldset id="rail"><legend>Pick your jet</legend><div id="jets"></div></fieldset>
+  <section id="tab-controls" class="pane" role="tabpanel" aria-label="Controls" hidden>
+    <div class="pane-head"><h2>Controls</h2><button class="plain" aria-label="Close and return"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="control-grid">
+      <div>
+        <div class="choices" id="bind-tabs" role="group" aria-label="Control group">
+          <button>Flight</button><button>Weapons</button><button>View</button><button>Gamepad</button>
+        </div>
+        <div id="binds"></div>
+        <div id="gamepad" hidden>
+          <dl class="pairs">
+            <dt>Steer and throttle</dt><dd>Left stick</dd><dt>Roll and pitch</dt><dd>Right stick</dd>
+            <dt>Boost / camera</dt><dd>Press left / right stick</dd>
+            <dt>Fire / zoom</dt><dd>RT / LT</dd><dt>Cycle weapons</dt><dd>Y / △</dd>
+            <dt>Cannon</dt><dd>B / ○</dd><dt>Heat seekers or retry run</dt><dd>A / ×</dd>
+            <dt>Flares / radar missiles</dt><dd>D-pad left / right</dd>
+            <dt>Next target / look around</dt><dd>D-pad up / hold down</dd>
+            <dt>Open or close menu</dt><dd>Start</dd>
+          </dl>
+        </div>
+        <p id="bindsay" role="status">Select a key to change it. Each action has two slots.</p>
+      </div>
+      <section class="stack"><h3>Steering</h3>
+        <label>Flight controls<select id="ctl"><option value="direct">Direct</option><option value="assist">Assisted</option></select></label>
+        <p id="steer-note"></p>
+        <label>Mouse sensitivity <output for="sens" id="sens-value"></output><input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+        <label class="check"><input id="invert" type="checkbox">Invert vertical aim</label>
+        <button id="unbind">Reset all keys</button>
+        <p id="ctrlnote"></p>
+      </section>
+    </div>
   </section>
-  </div>
-  <div id="tab-controls" class="pane" role="tabpanel" hidden>
-    <p>Click any key to change it. The main keys match Battlefield 6.</p>
-    <details><summary>Gamepad controls</summary><div class="stack">
-      <p>The left stick steers and controls speed. Press it for afterburner. The right stick rolls and pitches the jet. Press it to switch camera. Start opens or closes the menu.</p>
-      <p>Use the right trigger to fire and the left to zoom. Tap Y / △ to cycle weapons, B / ○ for the cannon, or A / × for heat seekers. In Fjord run, A / × restarts the course.</p>
-      <p>Use the D-pad to release flares (left), toggle radar missiles (right), or change targets (up). Hold down to look around with the right stick.</p>
-    </div></details>
-    <div id="binds"></div>
-    <p id="bindsay" role="status">Each action can have two keys.</p>
-    <p id="ctrlnote" style="font-size:14px"></p>
-    <button id="unbind">Reset every key</button>
-    <section class="stack"><h2>Mouse and steering</h2>
-    <label>Steering<select id="ctl"><option value="direct">Battlefield 6 default</option><option value="assist">Control assist: fly where you look (easier)</option></select></label>
-    <label>Mouse sensitivity<input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
-    <label class="check"><input id="invert" type="checkbox">Invert mouse and gamepad up and down</label></section>
-  </div>
-  <div id="tab-settings" class="pane" role="tabpanel" hidden><div class="stack">
-    <label class="check"><input id="full" type="checkbox">Full screen while playing</label>
-    <label>Graphics<select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
-    <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
-  </div>
-  <details><summary>Credits</summary><div class="stack">
+  <section id="tab-settings" class="pane" role="tabpanel" aria-label="Settings" hidden>
+    <div class="pane-head"><h2>Settings</h2><button class="plain" aria-label="Close and return"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="stack">
+      <label>Graphics quality<select id="quality"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+      <label class="check"><input id="full" type="checkbox">Full screen during flight</label>
+      <label>Game volume <output for="vol" id="vol-value"></output><input id="vol" type="range" min="0" max="1" step="0.05"></label>
+    </div>
+    <details><summary>Credits</summary><div class="stack">
     <p>Aircraft: modified FlightGear community models of the <a href="https://github.com/racerretrocoder/flightgear-f-22a-raptor">F-22</a>, <a href="https://github.com/NikolaiVChr/f16">F-16</a>, <a href="https://github.com/Zaretto/f-14b">F-14</a> and <a href="https://github.com/l0k1/a-10">A-10</a> (<a href="assets/licenses/GPL-2.0.txt">GPL 2</a>) and the <a href="https://github.com/ShFsn/su-57">Su-57</a> (<a href="assets/licenses/GPL-3.0.txt">GPL 3</a>).</p>
     <p>Norway terrain data © Kartverket, CC BY 4.0. Contains modified Copernicus Sentinel data 2023. Built with three.js and PeerJS.</p>
   </div></details>
-  </div>
-  <div id="tab-how" class="pane" role="tabpanel" hidden><div class="stack">
-    <p>Roll with the mouse or <kbd data-bind="rollL"></kbd> and <kbd data-bind="rollR"></kbd>, then pull the nose up with <kbd data-bind="up"></kbd> or the mouse. Tap <kbd data-bind="fire"></kbd> once per missile after lock. Hold it to fire the cannon. Drop flares with <kbd data-bind="flares"></kbd>. Every key is in the Controls tab, and <kbd data-bind="binds"></kbd> opens it during a fight.</p>
-    <p>In Quick duel, beat one AI pilot to three kills. In Fjord run, fly through eight gates below 300 feet. Each miss adds five seconds. Clear all eight to save a personal best for each jet on this device. Press <kbd data-bind="retry"></kbd> to retry the run.</p>
-    <p>To loop, start with wings level and hold <kbd data-bind="up"></kbd> through the climb, over the top and down the other side. Release as the nose reaches the horizon. A hard turn just before a missile reaches you can make it miss.</p>
-    <p>Hold <kbd data-bind="slower"></kbd> and <kbd data-bind="ab"></kbd> together and pull to whip the nose round. This burns speed fast. To recover, release the brake, ease off the stick and add power. For sustained turns, watch the best turn mark beside your speed.</p>
-    <p>Press <kbd data-bind="target"></kbd> to cycle targets. Use <kbd data-bind="gun"></kbd> for the cannon and aim at the lead marker. Switch to <kbd data-bind="ir"></kbd> for close fights. Heat seekers turn harder and lock out to 3.6 km, or 4.68 km against a Su-57. Use <kbd data-bind="rdr"></kbd> for longer shots. Radar missiles have a wider lock area and reach 8 km, or 11.6 km from an F-14.</p>
-    <p>Center an enemy inside the seeker marks until you see LOCKED. Track again after each launch. A missile does 650 damage and most jets have about 1,000 health, so it takes two, or about 13 cannon hits. Flares always beat a missile but take a while to come back, so make your enemy spend them first.</p>
-    <p>Fly inside a cloud or below 30 metres (100 feet) and nobody can lock you. Stay out of the fight for 12 seconds and the jet repairs itself, or pass low over the carrier (cross on the radar) to repair and rearm quickly. Press Esc to pause a solo flight. Online battles continue while the menu is open.</p></div></div>
+  </section>
+  <section id="tab-how" class="pane" role="tabpanel" aria-label="How to fly" hidden>
+    <div class="pane-head"><h2>How to fly</h2><button class="plain" aria-label="Close and return"><svg aria-hidden="true" class="icon"><use href="#i-close"/></svg></button></div>
+    <div class="lessons">
+      <section><h3>01 &nbsp; Turn</h3><p>Roll left or right with the mouse, then pull back to turn. On the keyboard, bank with <kbd data-bind="rollL"></kbd> or <kbd data-bind="rollR"></kbd> and hold <kbd data-bind="up"></kbd>.</p></section>
+      <section><h3>02 &nbsp; Attack</h3><p>Press <kbd data-bind="target"></kbd> to change targets. Center the enemy until you see <b>LOCKED</b>, then tap <kbd data-bind="fire"></kbd> once per missile.</p></section>
+      <section><h3>03 &nbsp; Evade</h3><p>Drop flares with <kbd data-bind="flares"></kbd> when a missile closes in. Turn hard or fly into a cloud to break the lock.</p></section>
+    </div>
+    <details><summary>Speed and maneuvers</summary>
+      <p>Hold <kbd data-bind="faster"></kbd> to speed up or <kbd data-bind="slower"></kbd> to brake. Hold <kbd data-bind="ab"></kbd> for afterburner. Use the best turn mark by your speed for sustained turns.</p>
+      <p>For a loop, level your wings and hold <kbd data-bind="up"></kbd> until the nose comes back to the horizon. Brake and boost together to turn sharply. Ease off the stick and add power to recover.</p>
+    </details>
+    <details><summary>Weapons and repairs</summary>
+      <p><kbd data-bind="gun"></kbd> Cannon · Hold fire and aim at the lead marker.<br><kbd data-bind="ir"></kbd> Heat seekers · Lock inside 3.6 km, or 4.68 km against a Su-57.<br><kbd data-bind="rdr"></kbd> Radar missiles · Reach 8 km, or 11.6 km in an F-14. The A-10 only carries heat seekers.</p>
+      <p>Most jets take two missiles. Force your opponent to use flares before a second shot. Fly below 100 feet or into a cloud to hide from seekers. Avoid damage for 12 seconds to start repairs, or fly low over the carrier to repair and rearm.</p>
+    </details>
+    <details><summary>Fjord run</summary><p>Use <kbd data-bind="yawL"></kbd> and <kbd data-bind="yawR"></kbd> to steer. Cross all eight gates below 300 feet. Each miss adds five seconds. Only clean runs set a personal best, saved for each jet on this device. Press <kbd data-bind="retry"></kbd> to try again.</p></details>
+    <details><summary>Camera, scores and pause</summary><p>Switch views with <kbd data-bind="cam"></kbd>. Hold <kbd data-bind="board"></kbd> to see scores. Press <kbd data-bind="binds"></kbd> for controls or <kbd>Esc</kbd> to pause. Multiplayer keeps running with the menu open.</p></details>
+    <button id="practice" class="go">Practice free flight <svg aria-hidden="true" class="icon"><use href="#i-next"/></svg></button>
+  </section>
 </div></main>
 <script type="module">
   const retry = document.getElementById('retry');

@@ -7,7 +7,8 @@ import { label, first } from './binds.js';
 const v = new THREE.Vector3(), w = new THREE.Vector3(), f = new THREE.Vector3(), format = new Intl.NumberFormat('en-US').format, G = '#8dffb0', RED = '#ff6b57', AMB = '#ffc44d', BLU = '#7cc4ff';
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 const cause = k => WEAPONS[k]?.name || ({ gun: 'Cannon', crash: 'Impact', edge: 'Out of bounds', ram: 'Collision' })[k] || 'Combat';
-const GOLD = '#ffcd68', ICE = '#92eaff', CORAL = '#ff9678';
+const INK = '#071522', PANEL = 'rgba(7,21,34,.83)', MUTED = '#c4d2df', RULE = '#dcecff33', GOLD = '#ffbd45', CORAL = '#ffa083';
+const body = ' B612, "Segoe UI", sans-serif', display = ' "Saira Condensed", "Arial Narrow", sans-serif';
 const padKeys = { gun: 'B', ir: 'A', rdr: '→', flares: '←' };
 const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const distance = d => d < 1000 ? Math.ceil(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km';
@@ -33,46 +34,68 @@ export class Hud {
     const detail = by ? `${s.name}   /   ${s.fl.J.tag}   /   ${cause(k)}` : this.g.me.fl.J.name;
     this.banner = { t: this.g.t, title, detail, down: true };
   }
+  // Unoutlined labels sit on a dark instrument panel. World markers use text() below.
+  print(s, x, y, size = 13, col = '#fff', align = 'left', weight = 400, max = 1000) {
+    const c = this.c;
+    c.font = (weight === 'title' ? '700 ' + size + 'px' + display : weight + ' ' + size + 'px' + body);
+    c.textAlign = align; c.fillStyle = col; c.fillText(s, x, y, max);
+  }
+  box(x, y, w, h, col = PANEL, r = 7) {
+    const c = this.c;
+    c.fillStyle = col;
+    c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
+  }
+  key(name, x, y, width = 24, on = false) {
+    if (!name) return;
+    this.box(x, y, width, 19, on ? GOLD : '#ffffff22', 4);
+    this.print(name, x + width / 2, y + 14, 12, on ? INK : '#fff', 'center', 700, width - 6);
+  }
+  shortcuts(pad) {
+    const { g, c } = this, run = g.run, second = run ? pad ? 'A / ×' : first('retry') : pad ? '' : first('binds');
+    const width = second.length > 3 ? 64 : run ? 39 : 26;
+    const w = (pad ? 107 : 99) + (second ? width + (run ? 64 : 77) : 0);
+    c.save(); c.translate(this.W / this.scale - 18 - w, 18);
+    this.box(0, 0, w, 34);
+    this.key(pad ? 'Start' : 'Esc', 9, 7, pad ? 43 : 35);
+    this.print(g.net ? 'Menu' : 'Pause', pad ? 60 : 52, 22, 13);
+    if (second) {
+      const x = pad ? 111 : 103;
+      this.key(second, x, 7, width);
+      this.print(run ? 'Retry' : 'Controls', x + width + 7, 22, 13);
+    }
+    c.restore();
+  }
   combatBanner(cx, H) {
     const b = this.banner;
     if (!b) return;
-    const t = this.g.t - b.t, fade = b.down ? 1 : cl((2.35 - t) * 3, 0, 1);
+    const c = this.c, t = this.g.t - b.t, fade = b.down ? 1 : cl((2.35 - t) * 3, 0, 1);
     if (!fade) return;
-    const c = this.c, accent = b.down ? CORAL : GOLD, enter = 1 - Math.pow(1 - cl(t / .19, 0, 1), 3);
+    const accent = b.down ? CORAL : GOLD, enter = 1 - (1 - cl(t / .19, 0, 1)) ** 3;
+    const scale = Math.min(this.scale, b.down ? 1 : Math.max(.7, (this.W - 570 * this.scale) / 330));
     c.save(); c.globalAlpha = fade * (.5 + .5 * enter);
-    c.translate(cx, (b.down ? H * .235 : H * .84) + (1 - enter) * 12);
-    const scale = Math.min(1, (this.W - 28) / 370, H / 600, b.down ? 1 : Math.max(.65, (this.W - 550) / 365));
+    c.translate(cx, (b.down ? H * .29 : H * .85) + (1 - enter) * 10);
     c.scale(scale, scale);
-    const grad = c.createLinearGradient(-184, 0, 184, 0);
-    for (const [x, a] of [[0,0],[.19,.76],[.5,.92],[.81,.76],[1,0]]) grad.addColorStop(x, `rgba(4,17,29,${a})`);
-    c.fillStyle = grad; c.fillRect(-184, -33, 368, 66);
-    c.fillStyle = accent;
-    c.font = '700 25px "Saira Condensed", "Arial Narrow", sans-serif';
-    c.textAlign = 'center'; c.fillText(b.title, 0, -3, 205);
-    const len = Math.min(105, c.measureText(b.title).width * .5) + 14;
-    for (const s of [-1, 1]) {
-      c.save(); c.scale(s, b.down ? -1 : 1); c.translate(len + (1 - enter) * 21, b.down ? 12 : -12);
-      c.beginPath(); c.moveTo(0, 4); c.lineTo(10, -4); c.lineTo(42, -4); c.lineTo(10, 0); c.fill();
-      c.fillRect(10, 3, 16, 2); c.restore();
-    }
-    c.font = 'bold 14px B612, "Segoe UI", sans-serif';
-    c.fillStyle = '#fff'; c.fillText(b.detail, 0, 19, 292);
-    c.fillStyle = accent;
-    const bar = 108 * enter * (b.down ? cl(this.g.me.respawn / 5, 0, 1) : 1);
-    c.fillRect(-bar, -33, 2 * bar, 2); c.restore();
+    this.box(-150, -33, 300, 66);
+    const bar = 136 * enter * (b.down ? cl(this.g.me.respawn / 5, 0, 1) : 1);
+    c.fillStyle = accent; c.fillRect(-bar, -33, 2 * bar, 2);
+    this.print(b.title, 0, -3, 25, accent, 'center', 'title');
+    this.print(b.detail, 0, 20, 14, '#fff', 'center', 400, 274);
+    c.restore();
   }
   respawn(cx, H, me) {
     this.combatBanner(cx, H);
-    const c = this.c, y = H - Math.min(93, H * .18), gap = Math.min(154, this.W / (TYPES.length + .4));
-    this.text(`Back in the air in ${Math.ceil(me.respawn)}`, cx, y - 10, 18, 'center', '#fff', 'bold');
+    const c = this.c, gap = Math.min(144, (this.W - 36) / TYPES.length), w = gap * TYPES.length;
+    c.save(); c.translate(cx - w * .5, H - (this.g.net ? 139 : 115));
+    this.box(0, 0, w, 95);
+    this.print('Choose your next jet', 14, 24, 15, '#fff', 'left', 700);
+    this.print('Respawn in ' + Math.ceil(me.respawn) + 's', w - 14, 24, 14, GOLD, 'right', 700);
     TYPES.forEach((k, i) => {
-      const on = me.pick === k, x = cx + (i - (TYPES.length - 1) / 2) * gap;
-      c.fillStyle = on ? 'rgba(7,32,50,.95)' : 'rgba(4,15,28,.66)';
-      c.fillRect(x - gap * .5 + 2, y + 6, gap - 4, 51);
-      if (on) { c.fillStyle = ICE; c.fillRect(x - gap * .5 + 2, y + 6, gap - 4, 3); }
-      this.text(`${i + 1}  ${JETS[k].tag}`, x, y + 29, gap < 100 ? 13 : 17, 'center', on ? ICE : '#fff', 'bold');
-      if (on || gap > 124) this.text(on ? 'SELECTED' : JETS[k].role, x, y + 47, 10, 'center', on ? ICE : '#d4e0e9');
+      const on = me.pick === k, x = gap * (i + .5);
+      this.box(x - gap * .5 + 5, 36, gap - 10, 51, on ? GOLD : '#ffffff12', 4);
+      this.print((i + 1) + '   ' + JETS[k].tag, x, 58, 15, on ? INK : '#fff', 'center', 700, gap - 16);
+      this.print(on ? 'Selected' : JETS[k].role, x, 76, 11, on ? INK : MUTED, 'center', on ? 700 : 400, gap - 19);
     });
+    c.restore();
   }
   P(p) {
     const C = this.gfx.camera;
@@ -110,9 +133,13 @@ export class Hud {
     const dpr = Math.min(2, devicePixelRatio || 1), W = this.W = innerWidth, H = this.H = innerHeight, cv = this.cv, c = this.c, g = this.g, me = g.me; const width = Math.round(W * dpr), height = Math.round(H * dpr);
     if (cv.width !== width || cv.height !== height) { cv.width = width; cv.height = height; } c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); if (!me) return;
     const cx = W / 2, cy = H / 2, F = me.fl, alive = me.alive, blink = o.t % .5 < .3; c.lineWidth = 1.6; c.lineCap = 'round'; c.lineJoin = 'round';
-    if (!g.run) { this.feed(W); this.score(); }
+    this.scale = Math.min(1, Math.max(.72, Math.min(W / 946, H / 650)));
+    c.save(); c.scale(this.scale, this.scale);
+    this.shortcuts(o.pad);
+    if (!g.run) { this.score(); this.feed(W / this.scale); }
+    c.restore();
     if (g.cfg.over) { this.warn = this.inc = 0; this.pull = false; this.over(cx, cy); return; }
-    if (!alive) { this.respawn(cx, H, me); return; }
+    if (!alive) { this.warn = this.inc = 0; this.pull = false; this.respawn(cx, H, me); return; }
     const spd = F.v.length(), kt = Math.round(F.ias * 1.944), alt = F.p.y, agl = alt - groundAt(F.p.x, F.p.z), nose = this.P(v.set(0, 0, -1).applyQuaternion(F.q).multiplyScalar(4000).add(F.p)), vel = this.P(w.copy(F.v).normalize().multiplyScalar(4000).add(F.p)), px = H / (2 * Math.tan(this.gfx.camera.fov * Math.PI / 360));
     c.strokeStyle = G; c.fillStyle = G; 
     // pitch ladder around the flight path
@@ -123,7 +150,7 @@ export class Hud {
     else if (!o.assist) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(cx, cy, 90, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(cx + o.stick.x * 90, cy - o.stick.y * 90, 4, 0, 7); c.fill(); }
     // tapes
     c.strokeStyle = G; const bx = cx - Math.min(330, W * .29), rx = cx + Math.min(330, W * .29); this.gauge(bx, cy, F.ias, kt, F.J.corner); this.text(`M ${F.mach.toFixed(2)}`, bx - 8, cy + 34, 12, 'right'); this.text(`${F.g.toFixed(1)} g`, bx - 8, cy + 55, 15, 'right', F.g > F.J.g - 1.5 ? AMB : G); c.strokeStyle = G; c.strokeRect(rx, cy - 15, 86, 30); this.text(format(Math.round(alt * 3.281)), rx + 78, cy + 6, 17, 'right'); this.text('ALT FT', rx, cy - 22, 11); const vs = Math.round(F.v.y * 196.85 / 100) * 100; this.text(`${vs > 0 ? '+' : ''}${format(vs)} ft/min`, rx, cy + 34, 12); if (agl < 460) this.text(`${Math.round(agl * 3.281)} above ground`, rx, cy + 54, 12, 'left', agl < 150 ? AMB : G); if (me.hid) this.text('In cloud', rx, cy + 74, 13, 'left', BLU, 'bold'); else if (agl < LOWALT) this.text('Below radar', rx, cy + 74, 13, 'left', BLU, 'bold');
-    const hd = (Math.atan2(F.v.x, -F.v.z) * 57.3 + 360) % 360; c.save(); c.beginPath(); c.rect(cx - 170, 14, 340, 40); c.clip(); for (let k = -8; k <= 8; k++) { const h = Math.round(hd / 5) * 5 + k * 5, x = cx + (h - hd) * 4.2; if (Math.abs(x - cx) > 172) continue; const n = ((h % 360) + 360) % 360; this.line(x, 46, x, n % 15 ? 50 : 54); if (n % 15 === 0) this.text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] || String(n).padStart(3, '0'), x, 38, 12, 'center'); } c.restore(); c.fillStyle = G; c.beginPath(); c.moveTo(cx, 58); c.lineTo(cx - 6, 66); c.lineTo(cx + 6, 66); c.fill();
+    const hd = (Math.atan2(F.v.x, -F.v.z) * 57.3 + 360) % 360; c.save(); c.beginPath(); const span = Math.min(170, Math.max(55, cx - 247 * this.scale)); c.rect(cx - span, 14, span * 2, 40); c.clip(); for (let k = -8; k <= 8; k++) { const h = Math.round(hd / 5) * 5 + k * 5, x = cx + (h - hd) * 4.2; if (Math.abs(x - cx) > 172) continue; const n = ((h % 360) + 360) % 360; this.line(x, 46, x, n % 15 ? 50 : 54); if (n % 15 === 0) this.text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] || String(n).padStart(3, '0'), x, 38, 12, 'center'); } c.restore(); c.fillStyle = G; c.beginPath(); c.moveTo(cx, 58); c.lineTo(cx - 6, 66); c.lineTo(cx + 6, 66); c.fill();
     // other aircraft
     const L = me.lock, tg = L.tgt && g.jets.get(L.tgt), ring = Math.min(W, H) * .33;
     const seeker = WEAPONS[me.wpn], active = tg && this.P(tg.fl.p);
@@ -194,19 +221,29 @@ export class Hud {
     this.combatBanner(cx, H);
     if (this.msgT > 0) { this.msgT -= dt; c.globalAlpha = cl(this.msgT, 0, 1); this.text(this.msg, cx, H * .70, 21, 'center', '#fff', 'bold'); c.globalAlpha = 1; } this.mark -= dt; if (this.mark > 0) { const kill = this.banner && g.t - this.banner.t < .48; c.strokeStyle = kill ? GOLD : this.big ? RED : '#fff'; c.lineWidth = kill ? 3.4 : 2.4; const r = kill ? 14 + this.mark * 27 : this.big ? 16 : 10, x = nose.front ? nose.x : cx, y = nose.front ? nose.y : cy; for (const [i, j] of corners) this.line(x + i * r, y + j * r, x + i * (r + 8), y + j * (r + 8)); c.lineWidth = 1.6; }
     if (this.hint) this.text('Click to take the controls', cx, H * .62, 20, 'center', '#fff', 'bold'); if (g.run) return this.course(cx, H, F.p, o.pad);
-    this.stores(W, H, me, blink, o.pad); if (o.pad) this.text('Start  Menu', 204, H - 10, 12, 'left', '#cfe3da'); else if (first('binds')) this.text(`${first('binds')}  Keybinds`, 204, H - 10, 12, 'left', '#cfe3da'); this.radar(me, tg);
+    c.save(); c.scale(this.scale, this.scale);
+    this.stores(W / this.scale, H / this.scale, me, o.pad);
+    this.radar(me, tg);
+    c.restore();
   }
   course(cx, H, p, pad) {
     const { run: r, t } = this.g, c = this.c, count = GATES.length;
-    const elapsed = r.time || t - r.start + r.missed * 5;
-    this.text(`FJORD RUN   /   ${r.i - r.missed} of ${count} clear`, 22, 32, 14, 'left', ICE, 'bold');
-    this.text(elapsed.toFixed(2) + ' s', 22, 62, 23, 'left', '#fff', 'bold');
-    if (r.best) this.text('Clean best   ' + r.best.toFixed(2) + ' s', 22, 84, 14, 'left', '#fff');
-    this.text(`${pad ? 'A / ×' : first('retry') || 'Esc'}   Retry`, this.W - 22, H - 24, 14, 'right', '#fff');
+    const elapsed = r.time || t - r.start + r.missed * 5, clear = r.i - r.missed;
+    c.save(); c.scale(this.scale, this.scale); c.translate(18, 18);
+    this.box(0, 0, 218, 76);
+    this.print('FJORD RUN', 13, 24, 19, '#fff', 'left', 'title');
+    this.print(clear + ' / ' + count + ' clear', 205, 23, 13, MUTED, 'right');
+    this.print(elapsed.toFixed(2) + ' s', 13, 53, 25, GOLD, 'left', 'title', 66);
+    if (r.best) this.print('Clean best ' + r.best.toFixed(2) + ' s', 205, 51, 13, MUTED, 'right', 116);
+    for (let i = 0; i < count; i++) {
+      c.fillStyle = i < clear ? '#fff' : i < r.i ? CORAL : i === r.i ? GOLD : RULE;
+      c.fillRect(14 + i * 24, 63, 21, i < clear ? 4 : i < r.i ? 1 : i === r.i ? 6 : 3);
+    }
+    c.restore();
     if (r.time) {
-      this.text(r.record ? 'PERSONAL BEST' : 'RUN COMPLETE', cx, H * .75, 24, 'center', GOLD, 'bold');
-      this.text(`${r.time.toFixed(2)} s   /   ${r.missed ? '+' + 5 * r.missed + ' s in penalties' : 'Clean run'}`, cx, H * .75 + 25, 16, 'center', '#fff');
-      if (r.missed) this.text('Clear all eight for a personal best', cx, H * .75 + 48, 14, 'center', '#fff');
+      this.result(cx, H * .8, r.record ? 'Personal best' : 'Run complete',
+        r.time.toFixed(2) + ' s   ·   ' + (r.missed ? '+' + 5 * r.missed + ' s in penalties' : 'Clean run'),
+        r.missed ? 'Clear every gate for a personal best' : '');
       return;
     }
     // Project both ends of each gate so a roll or cockpit switch keeps it in the same place.
@@ -232,7 +269,9 @@ export class Hud {
     const steer = pad ? 'Left stick' : [first('yawL'), first('yawR')].filter(Boolean).join(' / ');
     const tip = !r.i && steer ? steer + ' to steer   ·   Stay below 300 ft' : 'Fly through each gate below 300 ft';
     const note = recent ? r.pass ? 'GATE CLEAR' : 'MISSED   +5 s' : tip;
-    this.text(note, cx, H * .86, recent ? 21 : 16, 'center', recent ? r.pass ? ICE : CORAL : '#fff', 'bold');
+    const width = recent ? 180 : 354, y = H - 53;
+    this.box(cx - width * .5, y, width, 35);
+    this.print(note, cx, y + 23, recent ? 19 : 14, recent ? r.pass ? GOLD : CORAL : '#fff', 'center', recent ? 'title' : 400, width - 18);
   }
   lead(F, e, s, nose, D, px) {
     // Bullets inherit aircraft speed, then lose both that speed and muzzle speed to drag.
@@ -261,69 +300,144 @@ export class Hud {
   }
   gauge(x, cy, spd, kt, CORNER) { // speed tape with the best-turn band marked
     const c = this.c, top = cy - 96, h = 192, X = s => top + h - cl((s - 60) / 380, 0, 1) * h; c.fillStyle = 'rgba(141,255,176,.32)'; c.fillRect(x + 6, X(CORNER[1]), 7, X(CORNER[0]) - X(CORNER[1])); c.globalAlpha = .7; this.line(x + 4, top, x + 4, top + h); c.globalAlpha = 1; const inb = spd > CORNER[0] && spd < CORNER[1], y = X(spd); c.strokeStyle = inb ? '#fff' : G; c.strokeRect(x - 84, cy - 15, 78, 30); this.text(kt, x - 14, cy + 6, 17, 'right', inb ? '#fff' : G); this.text('KNOTS', x - 84, cy - 22, 11); c.fillStyle = inb ? '#fff' : G; c.beginPath(); c.moveTo(x + 5, y); c.lineTo(x + 17, y - 6); c.lineTo(x + 17, y + 6); c.fill(); if (inb) this.text('best turn', x + 22, y + 4, 11, 'left', '#fff'); }
-  stores(W, H, me, blink, pad) {
-    const c = this.c, x = W - 236, y = H - 150, J = me.fl.J, row = (i, k, n, on, bad) => { const yy = y + 4 + i * 29; if (on) { c.fillStyle = 'rgba(141,255,176,.17)'; c.fillRect(x - 14, yy - 19, 232, 28); c.fillStyle = '#fff'; this.arrow(x - 8, yy - 5, 0, 5); } const col = bad ? RED : on ? '#fff' : G; const key = k && (pad ? padKeys[k] : first(k).slice(0, 7)); this.text(key, x, yy, key.length > 2 ? 10 : 13, 'left', bad ? RED : '#cfe3da'); this.text(n, x + (key.length > 2 ? 8 + c.measureText(key).width : 17), yy, 15, 'left', col, on ? 'bold' : ''); return yy; }, bar = (yy, w, k, col) => { c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + 118, yy - 9, w, 7); c.fillStyle = col; c.fillRect(x + 118, yy - 9, w * cl(k, 0, 1), 7); };
-    this.text(J.name, x - 14, y - 26, 13, 'left', '#fff'); c.fillStyle = 'rgba(4,14,20,.46)'; c.fillRect(x - 14, y - 18, 232, 150);
-    let yy = row(0, 'gun', me.hot ? 'Overheated' : 'Cannon', me.wpn === 'GUN', me.hot); bar(yy, 83, me.heat, me.hot ? (blink ? RED : '#7a231c') : me.heat > .7 ? AMB : G);
-    for (const [i, k] of [[1, 'IR'], [2, 'RDR']]) { const w = WEAPONS[k], max = J.load[k], on = me.wpn === k; yy = row(i, max ? k === 'IR' ? 'ir' : 'rdr' : '', w.name, on); if (!max) this.text('None', x + 118, yy, 12, 'left', '#cfe3da'); else if (!me.ammo[k]) this.text(`Reload ${Math.ceil(me.rel[k])}s`, x + 118, yy, 12, 'left', AMB); else for (let n = 0; n < max; n++) { c.globalAlpha = n < me.ammo[k] ? 1 : .22; c.fillStyle = on ? '#fff' : G; c.fillRect(x + 118 + n * 22, yy - 9, 17, 5); } c.globalAlpha = max ? 1 : .6; if (!max) this.text('not carried', x + 118, yy, 12); c.globalAlpha = 1; if (me.ammo[k] < max) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x + 118, yy + 1, (max * 22 - 5) * (1 - me.rel[k] / w.reload), 2); } }
-    { const go = me.flare >= 1, out = me.jam > 0; yy = row(3, 'flares', 'Flares', false, !go && !out); if (go) this.text('ready', x + 118, yy, 14, 'left', AMB, 'bold'); else { bar(yy, 62, me.flareT / J.flareCd, AMB); this.text(Math.ceil(J.flareCd - me.flareT), x + 206, yy, 13, 'right', AMB); } }
-    { const low = me.hp < 25; yy = row(4, '', 'Health', false, low); bar(yy, 50, me.hp / 100, low ? RED : me.hp < 65 ? AMB : '#fff'); this.text(Math.ceil(me.hp * J.hp / 100), x + 212, yy, 13, 'right', low ? RED : '#fff'); }
-    const tx = W - 270, th = me.fl.eng; c.fillStyle = 'rgba(4,14,20,.46)'; c.fillRect(tx, y - 18, 14, 150); c.fillStyle = me.fl.ab > .4 ? AMB : G; const hh = 150 * (th * .8 + me.fl.ab * .2); c.fillRect(tx, y + 132 - hh, 14, hh); this.text(me.fl.ab > .4 ? 'AB' : `${Math.round(th * 100)}`, tx + 7, y - 24, 12, 'center', me.fl.ab > .4 ? AMB : G);
+  stores(W, H, me, pad) {
+    const c = this.c, J = me.fl.J, ab = me.fl.ab > .4;
+    c.save(); c.translate(W - 266, H - 198);
+    this.box(0, 0, 248, 180);
+    const bar = (x, y, w, n, color) => {
+      c.fillStyle = RULE; c.fillRect(x, y, w, 4);
+      c.fillStyle = color; c.fillRect(x, y, w * cl(n, 0, 1), 4);
+    };
+    const row = (id, title, i, on) => {
+      const y = 36 + i * 27;
+      if (on) {
+        c.fillStyle = '#ffbd451f'; c.fillRect(0, y, 248, 27);
+        c.fillStyle = GOLD; c.fillRect(0, y, 3, 27);
+      }
+      const key = pad ? padKeys[id] : first(id);
+      const wide = key.length > 3;
+      this.key(key, 12, y + 4, wide ? 48 : 25, on);
+      this.print(title, wide ? 68 : 46, y + 18, 14, on ? '#fff' : MUTED, 'left', on ? 700 : 400, wide ? 83 : 105);
+      return y + 18;
+    };
+    this.print(J.name, 13, 24, 19, '#fff', 'left', 'title');
+    this.print(ab ? 'Afterburner' : 'Thrust ' + Math.round(me.fl.eng * 100) + '%', 234, 21, 12, ab ? GOLD : MUTED, 'right');
+    bar(163, 26, 71, ab ? 1 : me.fl.eng, ab ? GOLD : MUTED);
+    let y = row('gun', 'Cannon', 0, me.wpn === 'GUN');
+    if (me.hot) this.print('Overheated', 234, y, 12, CORAL, 'right', 700);
+    else if (me.heat > 0) bar(166, y - 7, 68, me.heat, me.heat > .7 ? GOLD : '#fff');
+    else this.print('Ready', 234, y, 13, '#fff', 'right');
+    for (const k in WEAPONS) {
+      const ir = k === 'IR', max = J.load[k], n = me.ammo[k];
+      if (!max) continue;
+      y = row(ir ? 'ir' : 'rdr', ir ? 'Heat seeker' : 'Radar missile', ir ? 1 : 2, me.wpn === k);
+      if (!n) this.print('Reload ' + Math.ceil(me.rel[k]) + 's', 234, y, 12, GOLD, 'right');
+      else {
+        for (let i = 0; i < max; i++) {
+          c.fillStyle = i < n ? '#fff' : RULE;
+          c.fillRect(212 - (max - i) * 13, y - 9, 10, 5);
+        }
+        this.print(n, 234, y, 14, '#fff', 'right', 700);
+      }
+      if (n < max) bar(165, y + 3, 69, 1 - me.rel[k] / WEAPONS[k].reload, GOLD);
+    }
+    if (!J.load.RDR) {
+      this.print('Radar missile', 46, 108, 14, MUTED);
+      this.print('Not carried', 234, 108, 12, MUTED, 'right');
+    }
+    y = row('flares', 'Flares', 3, false);
+    if (me.flare) this.print('Ready', 234, y, 13, '#fff', 'right');
+    else {
+      this.print(me.jam > 0 ? 'Active' : Math.ceil(J.flareCd - me.flareT) + 's', 234, y, 12, GOLD, 'right');
+      bar(165, y + 3, 69, me.flareT / J.flareCd, GOLD);
+    }
+    c.fillStyle = RULE; c.fillRect(13, 145, 222, 1);
+    const low = me.hp < 25;
+    this.print(low ? 'Low HP' : 'Health', 13, 168, 13, low ? CORAL : MUTED, 'left', 700);
+    bar(79, 161, 99, me.hp / 100, low ? CORAL : me.hp < 65 ? GOLD : '#fff');
+    this.print(Math.ceil(me.hp * J.hp / 100), 234, 168, 14, low ? CORAL : '#fff', 'right', 700);
+    c.restore();
   }
   radar(me, tg) {
-    const c = this.c, R = 82, x = 104, y = this.H - 108, rg = 14000, h = Math.atan2(me.fl.v.x, -me.fl.v.z); c.fillStyle = 'rgba(4,14,20,.5)'; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill(); c.strokeStyle = 'rgba(141,255,176,.4)'; c.lineWidth = 1; for (const k of [1, .5]) { c.beginPath(); c.arc(x, y, R * k, 0, 7); c.stroke(); } this.line(x, y, x - R * .6, y - R * .8); this.line(x, y, x + R * .6, y - R * .8); this.text('14 km', x, y + R + 16, 11, 'center');
+    const c = this.c, R = 78, x = 96, y = this.H / this.scale - 112, rg = 14000, h = Math.atan2(me.fl.v.x, -me.fl.v.z); c.fillStyle = 'rgba(7,21,34,.74)'; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill(); c.strokeStyle = 'rgba(141,255,176,.4)'; c.lineWidth = 1; for (const k of [1, .5]) { c.beginPath(); c.arc(x, y, R * k, 0, 7); c.stroke(); } this.line(x, y, x - R * .6, y - R * .8); this.line(x, y, x + R * .6, y - R * .8); this.text('14 km', x, y + R + 19, 12, 'center', '#fff');
     const co = Math.cos(-h), si = Math.sin(-h), pt = p => { let dx = (p.x - me.fl.p.x) / rg, dz = (p.z - me.fl.p.z) / rg, a = dx * co - dz * si, b = dx * si + dz * co; const l = Math.hypot(a, b); if (l > .96) { a *= .96 / l; b *= .96 / l; } return [x + a * R, y + b * R, l > .96]; };
     { const [a, b] = pt(CARRIER); c.strokeStyle = '#fff'; c.lineWidth = 1.5; this.line(a - 4, b, a + 4, b); this.line(a, b - 4, a, b + 4); } for (const e of this.g.jets.values()) if (e !== me && e.alive) { const foe = this.g.hostile(me, e); if (foe && (e.hid || this.g.low(e))) continue; const [a, b, far] = pt(e.fl.p), dy = e.fl.p.y - me.fl.p.y; c.globalAlpha = far ? .45 : 1; c.strokeStyle = c.fillStyle = foe ? RED : BLU; const s = e === tg ? 6 : 4.5; c.beginPath(); if (dy > 500) { c.moveTo(a, b - s); c.lineTo(a + s, b + s * .8); c.lineTo(a - s, b + s * .8); } else if (dy < -500) { c.moveTo(a, b + s); c.lineTo(a + s, b - s * .8); c.lineTo(a - s, b - s * .8); } else c.rect(a - s * .7, b - s * .7, s * 1.4, s * 1.4); c.closePath(); foe ? c.fill() : c.stroke(); if (e === tg) { c.strokeStyle = '#fff'; c.beginPath(); c.arc(a, b, 9, 0, 7); c.stroke(); } } c.globalAlpha = 1; for (const m of this.g.missiles.values()) { const [a, b] = pt(m.p); if (m.tgt === me.id && !m.decoy) { c.strokeStyle = RED; c.beginPath(); c.arc(a, b, 3, 0, 7); c.stroke(); } else { c.fillStyle = '#fff'; c.fillRect(a - 1.5, b - 1.5, 3, 3); } }
     c.fillStyle = G; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 4, y + 5); c.lineTo(x - 4, y + 5); c.fill();
   }
   feed(W) {
     const c = this.c, g = this.g, width = Math.min(365, W * (g.me.alive ? .33 : .26));
-    let y = W < 1060 && g.me.alive ? 85 : 34;
-    c.save(); c.font = 'bold 13px B612, "Segoe UI", sans-serif';
+    // At narrow widths, long callsigns must clear the compass ticks.
+    const top = this.W < 1100 ? Math.ceil(67 / this.scale) + 17 : 77;
+    let y = top;
+    c.save(); c.font = '700 13px' + body;
     for (const k of g.feed) {
       const age = g.t - k.t;
-      if (age > 7 || y > this.H * .34) break;
-      const accent = k.down ? CORAL : k.mine ? GOLD : ICE;
+      if (age > 7 || y > top + 56) break;
+      const accent = k.down ? CORAL : k.mine ? GOLD : MUTED;
       const join = k.k === 'left' || k.k === 'joined';
       const text = join ? `${k.b} ${k.k}` : [k.a, cause(k.k).toUpperCase(), k.b].filter(Boolean).join('   /   ');
-      const len = Math.min(width, c.measureText(text).width + 28), right = W - 20 + Math.max(0, 1 - age * 6) ** 2 * 27;
+      const len = Math.min(width, c.measureText(text).width + 28), right = W - 18 + Math.max(0, 1 - age * 6) ** 2 * 27;
       c.globalAlpha = Math.min(1, 7 - age);
-      c.fillStyle = 'rgba(3,16,29,.72)'; c.fillRect(right - len, y - 17, len, 24);
-      c.fillStyle = accent; c.fillRect(right - 3, y - 17, 3, 24);
-      c.textAlign = 'right'; c.fillStyle = k.mine ? accent : '#f2f8ff'; c.fillText(text, right - 13, y, len - 22);
-      y += 27;
+      this.box(right - len, y - 17, len, 24, PANEL, 5);
+      if (k.mine) { c.fillStyle = accent; c.fillRect(right - 3, y - 13, 3, 16); }
+      c.textAlign = 'right'; c.fillStyle = k.mine ? accent : '#fff'; c.fillText(text, right - 13, y, len - 22);
+      y += 28;
     }
     c.restore();
   }
   score() {
-    const g = this.g, m = g.cfg;
+    const g = this.g, m = g.cfg, c = this.c, list = this.ranks;
+    c.save(); c.translate(18, 18);
     if (!m.bots && (m.mode === 'coop' || g.jets.size < 2)) {
-      this.text(g.net && m.mode !== 'coop' ? 'Waiting for opponents' : 'Free flight', 22, 32, 14, 'left', '#fff');
-      return;
+      const waiting = g.net && m.mode !== 'coop';
+      this.box(0, 0, waiting ? 198 : 114, 35);
+      this.print(waiting ? 'WAITING FOR OPPONENTS' : 'FREE FLIGHT', 13, 24, 19, '#fff', 'left', 'title');
+      c.restore(); return;
     }
-    this.text(g.tied ? 'OVERTIME  ·  Take the lead' : `${g.duel ? 'Quick duel' : MODES[m.mode]}  ·  First to ${m.limit}`, 22, 32, 14, 'left', '#fff');
-    let y = 56;
-    const row = (name, kills, col) => {
-      this.text(kills, 40, y, 14, 'right', col, 'bold');
-      this.text(name, 50, y, 14, 'left', col);
-      y += 20;
+    const solo = m.mode === 'ffa', n = solo ? Math.min(g.jets.size, 4) : 2;
+    this.box(0, 0, 218, 43 + n * 23);
+    this.print(g.tied ? 'OVERTIME' : g.duel ? 'QUICK DUEL' : MODES[m.mode].toUpperCase(), 13, 24, 19, '#fff', 'left', 'title', 115);
+    this.print(g.tied ? 'Take the lead' : 'First to ' + m.limit, 205, 23, 12, g.tied ? GOLD : MUTED, 'right');
+    c.fillStyle = RULE; c.fillRect(13, 33, 192, 1);
+    let y = 53;
+    const row = (name, kills, me) => {
+      if (me) { c.fillStyle = GOLD; c.fillRect(0, y - 14, 3, 18); }
+      this.print(name, 13, y, 13, me ? '#fff' : MUTED, 'left', me ? 700 : 400, 160);
+      this.print(kills, 205, y, 15, me ? GOLD : '#fff', 'right', 700);
+      y += 23;
     };
-    if (m.mode === 'ffa') {
-      const list = this.ranks;
+    if (solo) {
       list.length = 0;
       for (const e of g.jets.values()) list.push(e);
       list.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
-      for (let i = 0; i < list.length; i++) {
+      // Keep your own score visible even when you fall outside the top four.
+      if (list.indexOf(g.me) >= n) list[n - 1] = g.me;
+      for (let i = 0; i < n; i++) {
         const e = list[i];
-        if (e === g.me) row(e.name + ' (you)', e.kills, '#fff');
-        else if (i < 4) row(e.name, e.kills, '#cfe3da');
+        row(e === g.me ? e.name + ' (you)' : e.name, e.kills, e === g.me);
       }
     } else {
       let a = 0, b = 0;
       for (const e of g.jets.values()) if (e.team === 'A') a += e.kills; else b += e.kills;
-      row(m.mode === 'coop' ? 'Your squad' : g.me.team === 'A' ? 'Blue (you)' : 'Blue', a, BLU);
-      row(m.mode === 'coop' ? 'AI pilots' : g.me.team === 'B' ? 'Red (you)' : 'Red', b, RED);
+      const blue = g.me.team === 'A', coop = m.mode === 'coop';
+      row(coop ? 'Your squad' : blue ? 'Blue (you)' : 'Blue', a, blue);
+      row(coop ? 'AI pilots' : blue ? 'Red' : 'Red (you)', b, !blue);
     }
+    c.restore();
   }
-  over(cx, cy) { const m = this.g.cfg; this.c.fillStyle = 'rgba(3,12,18,.6)'; this.c.fillRect(0, cy - 90, this.W, 130); this.text(`${m.win} ${m.mode === 'coop' && m.win === 'The AI pilots' ? 'win' : 'wins'}`, cx, cy - 26, 44, 'center', '#fff', 'bold'); this.text(`Next round in ${Math.max(1, Math.ceil((this.g.overT - performance.now()) / 1000))}s`, cx, cy + 12, 16, 'center', '#cfe3da'); }
+  result(cx, cy, title, detail, extra) {
+    const c = this.c;
+    c.save(); c.translate(cx, cy); c.scale(this.scale, this.scale);
+    this.box(-195, -58, 390, extra ? 131 : 111, '#071522ee', 10);
+    this.print(title, 0, -3, 40, '#fff', 'center', 'title', 352);
+    this.print(detail, 0, 28, 16, GOLD, 'center', 700);
+    if (extra) this.print(extra, 0, 53, 13, MUTED, 'center');
+    c.restore();
+  }
+  over(cx, cy) {
+    const g = this.g, m = g.cfg;
+    const result = m.win + (m.mode === 'coop' && m.win === 'The AI pilots' ? ' win' : ' wins');
+    const time = Math.max(1, Math.ceil((g.overT - performance.now()) / 1000));
+    this.result(cx, cy, result, 'Next round in ' + time + 's');
+  }
 }
