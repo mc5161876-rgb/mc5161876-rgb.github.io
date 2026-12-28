@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skull Knight</title>
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      margin: 0;
+      height: 100dvh;
+      background: #07091e;
+    }
+    canvas {
+      width: min(100vw, 177.7778dvh);
+      display: block;
+      image-rendering: pixelated;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: crosshair;
+    }
+    canvas:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: -3px;
+    }
+  </style>
+  <canvas
+    width="384"
+    height="216"
+    tabindex="0"
+    aria-label="Skull Knight. Tap the left or right side or press the left and right arrows to swing your sword when slimes cross the glowing marks."
+  ></canvas>
+  <script>
+    'use strict';
+    const canvas = document.querySelector('canvas'),
+      c = canvas.getContext('2d');
+    const mode = new URLSearchParams(location.search).get('mode');
+    const chill = mode === 'chill',
+      turbo = mode === 'turbo',
+      speed = chill ? 0.68 : turbo ? 1.45 : 1;
+    const key = 'slophub.crypt.' + (chill ? 'chill' : turbo ? 'turbo' : 'classic');
+    const floor = 160,
+      ink = '#070925',
+      reach = chill ? 85 : 69;
+    let best = 0,
+      t = 0,
+      score,
+      phase,
+      mobs,
+      parts,
+      hp,
+      spawn,
+      dir,
+      swing,
+      hurt,
+      combo;
+    try {
+      best = Number(localStorage.getItem(key)) || 0;
+    } catch {}
+    function rect(x, y, w, h, col) {
+      c.fillStyle = col;
+      c.fillRect(Math.round(x), Math.round(y), w, h);
+    }
+    function oval(x, y, w, h, col) {
+      for (let i = 0; i <= h; i++) {
+        const dx = Math.round(w * Math.sqrt(1 - (i * i) / (h + 0.4) ** 2));
+        rect(x - dx, y + i, dx * 2 + 1, 1, col);
+        if (i) rect(x - dx, y - i, dx * 2 + 1, 1, col);
+      }
+    }
+    function label(str, x, y, size, fill = '#fff') {
+      c.font = '900 ' + size + 'px monospace';
+      c.textAlign = 'center';
+      c.lineJoin = 'round';
+      c.strokeStyle = ink;
+      c.lineWidth = size > 20 ? 6 : 3;
+      c.strokeText(str, x, y + 1);
+      c.strokeText(str, x, y);
+      c.fillStyle = fill;
+      c.fillText(str, x, y);
+    }
+    function torch(x, y) {
+      const flicker = Math.round(3 * Math.sin(t * 14 + x));
+      const grad = c.createRadialGradient(x, y, 3, x, y, 63 + flicker);
+      grad.addColorStop(0, '#16ffec96');
+      grad.addColorStop(1, '#10c8bc00');
+      rect(x - 70, y - 70, 140, 140, grad);
+      rect(x - 3, y, 6, 22, ink);
+      rect(x - 1, y, 2, 19, '#cb724b');
+      rect(x - 8, y + 5, 16, 6, '#381e38');
+      rect(x - 8, y + 5, 16, 2, '#ffbc55');
+      oval(x, y - 3, 7, 8, '#08e5d6');
+      rect(x - 5, y - 16 - flicker, 4, 12, '#08e5d6');
+      rect(x + 2, y - 13 + flicker, 3, 12, '#29ffff');
+      oval(x, y, 4, 5, '#d6ffbc');
+      rect(x - 1, y - 9, 3, 6, '#ddfff8');
+      for (let i = 0; i < 5; i++)
+        rect(x + Math.sin(t * 6 + i * 3) * 7, y - 13 - ((i * 7 + t * 18) % 36), 2, 3, '#68fff8');
+    }
+    function scene() {
+      rect(0, 0, 384, 216, '#0b182f');
+      for (let i = 0; i < 10; i++)
+        for (let j = 0; j < 13; j++) {
+          const x = j * 34 - 17 * (i % 2),
+            y = i * 18;
+          rect(x, y, 32, 16, ['#122842', '#11304a', '#142944', '#0f233c'][(i * j + j) % 4]);
+          rect(x + 3, y, 23, 2, '#16354b');
+          if ((i + j) % 3 === 0) rect(x + 7, y + 5, 7, 3, '#1b3c52');
+        }
+      for (let x of [2, 192, 382]) {
+        for (let i = 0; i <= 9; i++) {
+          const w = i < 4 ? 8 + 10 * i : 42;
+          rect(x - w - 7, 47 + i * 10, w * 2 + 14, 12, '#26536b');
+          rect(x - w, 53 + i * 10, w * 2, 12, '#0b142e');
+        }
+        rect(x - 42, 118, 84, 44, '#0b142e');
+        for (let j = -2; j <= 2; j++) {
+          rect(x + j * 16 - 2, 81 - Math.abs(j) * -6, 5, 79, ink);
+          rect(x + j * 16 - 2, 81 + Math.abs(j) * 6, 1, 79, '#1c4260');
+        }
+      }
+      for (let x of [87, 297]) {
+        rect(x - 16, 0, 32, 160, ink);
+        for (let i = 0; i < 7; i++) {
+          rect(x - 13, 24 * i, 26, 22, '#20526b');
+          rect(x - 5, 24 * i, 18, 22, '#153753');
+          rect(x - 13, 24 * i, 26, 2, '#2f6173');
+        }
+        for (let y of [0, 14, 134, 148]) {
+          rect(x - 20, y, 40, 12, '#1c3a57');
+          rect(x - 20, y, 40, 3, '#367482');
+        }
+        torch(x, 87);
+      }
+      for (let i = 0; i < 52; i++) {
+        const x = (i * 137) % 384,
+          y = 158 - ((i * 21 + t * 6) % 128);
+        rect(x, y, 1, 2, i % 2 ? '#297991' : '#2c9e99');
+      }
+      rect(0, 160, 384, 56, '#090c23');
+      for (let i = 0; i < 13; i++) {
+        const x = i * 31;
+        rect(x, 160, 30, 10, '#325679');
+        rect(x, 160, 30, 3, '#71c2c0');
+        rect(x, 163, 6, 3, '#4f92a5');
+        rect(x + 20, 168, 7, 2, '#1d3652');
+        rect(x, 172, 29, 12, '#172440');
+        rect(x + 14, 186, 29, 14, '#101935');
+      }
+      for (let s of [-1, 1]) {
+        const x = 192 + s * reach;
+        rect(x - 2, 125, 4, 38, '#ffe45c44');
+        rect(x - 4, 160, 8, 4, '#ffea7e');
+        for (let i = 0; i < 5; i++) rect(x - 6 + i, 125 + i * 2, 12 - i * 2, 2, '#ffdf72');
+      }
+    }
+    function hero() {
+      c.save();
+      c.translate(192, 160);
+      c.scale(dir, 1);
+      const y = hurt > 0 ? -5 : Math.round(Math.sin(t * 5));
+      oval(0, 0, 22, 3, '#07132f99');
+      if (hurt > 0 && Math.floor(t * 14) % 2) c.globalAlpha = 0.65;
+      // Armor and boots
+      for (let x of [-11, 3]) {
+        rect(x, -12, 10, 12, ink);
+        rect(x + 2, -8, 6, 6, '#67809f');
+        rect(x + 2, -5, 6, 2, '#a2c1d4');
+      }
+      rect(-11, y - 23, 23, 14, ink);
+      rect(-8, y - 22, 16, 11, '#54708e');
+      rect(-2, y - 18, 9, 6, '#a2bbd4');
+      rect(-2, y - 14, 9, 2, '#658ba9');
+      // Wind-blown scarf
+      for (let i = 0; i < 11; i++) {
+        const v = y - 22 + Math.sin(i * 0.65 + t * 6) * 3;
+        rect(-10 - i * 3, v, 4, 7, '#971539');
+        rect(-10 - i * 3, v, 4, 4, '#ff3439');
+      }
+      rect(-12, y - 24, 25, 8, ink);
+      rect(-10, y - 23, 21, 5, '#df2444');
+      rect(-10, y - 23, 21, 2, '#ff6451');
+      // Skull
+      oval(0, y - 34, 16, 13, ink);
+      oval(0, y - 34, 14, 11, '#c0baca');
+      oval(2, y - 36, 12, 9, '#fff7dc');
+      rect(-6, y - 33, 17, 11, '#fff7dc');
+      for (let x of [-6, 7]) {
+        rect(x, y - 36, 6, 8, ink);
+        rect(x + 2, y - 33, 3, 3, '#4cffff');
+      }
+      rect(3, y - 29, 2, 3, ink);
+      for (let x of [-2, 3, 8]) rect(x, y - 24, 2, 3, '#75647e');
+      // Sweep
+      if (swing > 0.1) {
+        for (let i = 0; i < 18; i++) {
+          const a = -1.1 + i * 0.08;
+          rect(Math.cos(a) * reach - 6, -14 + Math.sin(a) * reach * 0.67, 7, 6, '#30f7ef');
+          rect(Math.cos(a) * (reach + 1) - 4, -14 + Math.sin(a) * reach * 0.67, 5, 5, '#f7ffff');
+        }
+      }
+      c.translate(13, y - 13);
+      c.rotate(swing > 0 ? 0.2 - swing * 1.3 : -1.06);
+      rect(-3, -3, 51, 7, ink);
+      rect(10, -4, 36, 9, '#8eb2c9');
+      rect(10, -4, 36, 4, '#fffafa');
+      rect(45, -2, 5, 5, '#b8fbff');
+      rect(49, 0, 4, 2, '#fff');
+      rect(6, -9, 4, 19, '#ffb43f');
+      rect(6, -8, 4, 5, '#fff58e');
+      rect(-3, -4, 7, 9, '#638fa5');
+      rect(-3, -4, 7, 4, '#c3e1ef');
+      c.restore();
+    }
+    function slime(m) {
+      const x = 192 + m.side * m.d,
+        hop = Math.max(0, Math.sin(m.d * 0.09)) * 6;
+      const y = floor - 1 - hop;
+      oval(x, floor - 1, 16, 2, '#000a');
+      oval(x, y - 8, 15, 10, ink);
+      oval(x, y - 13, 11, 8, ink);
+      oval(x, y - 8, 13, 8, '#50ba2d');
+      oval(x, y - 13, 10, 7, '#9bf529');
+      rect(x - 10, y - 11, 21, 8, '#aff72c');
+      rect(x - 6, y - 18, 6, 3, '#eaff99');
+      for (let s of [-1, 1]) {
+        rect(x + s * 6 - 2, y - 11, 4, 5, ink);
+        rect(x + s * 8 - 1, y - 12, 3, 2, ink);
+      }
+      rect(x - 2, y - 6, 4, 2, '#366124');
+      if (m.d <= reach) label(m.side === 1 ? '→' : '←', x, y - 28, 18, '#ffe65b');
+    }
+    function reset() {
+      mobs = [];
+      parts = [];
+      score = swing = hurt = combo = 0;
+      dir = 1;
+      hp = 3;
+      phase = 'ready';
+      spawn = 0;
+    }
+    function slash(side) {
+      if (phase === 'lost' && hurt <= 0) reset();
+      if (phase === 'ready') {
+        phase = 'play';
+        mobs.push({ side, d: 152 });
+        spawn = 1.2;
+        dir = side;
+        return;
+      }
+      if (phase !== 'play' || swing > 0) return;
+      dir = side;
+      swing = 0.25;
+      mobs = mobs.filter((m) => {
+        if (m.side !== side || m.d > reach) return true;
+        score++;
+        combo = 0.32;
+        if (score > best) {
+          best = score;
+          try {
+            localStorage.setItem(key, best);
+          } catch {}
+        }
+        for (let i = 0; i < 22; i++)
+          parts.push({
+            x: 192 + side * m.d,
+            y: 146,
+            vx: Math.random() * 200 - 100,
+            vy: -Math.random() * 140,
+            col: i % 2 ? '#c4ff34' : '#edffff',
+          });
+        return false;
+      });
+    }
+    function update(dt) {
+      t += dt;
+      hurt = Math.max(0, hurt - dt);
+      swing = Math.max(0, swing - dt);
+      combo = Math.max(0, combo - dt);
+      parts = parts.filter((p) => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 400 * dt;
+        return p.y < 162;
+      });
+      if (phase !== 'play') return;
+      spawn -= dt * speed;
+      if (spawn <= 0) {
+        mobs.push({ side: Math.random() < 0.5 ? 1 : -1, d: 206 });
+        spawn = Math.max(0.53, 1.22 - score * 0.032) + Math.random() * 0.24;
+      }
+      mobs = mobs.filter((m) => {
+        m.d -= dt * speed * Math.min(145, 65 + score * 2.2);
+        if (m.d > 19) return true;
+        hurt = 0.48;
+        hp--;
+        if (hp <= 0) phase = 'lost';
+        return false;
+      });
+    }
+    function draw() {
+      scene();
+      if (phase === 'ready') {
+        label('SKULL KNIGHT', 192, 50, 31, '#ffefb2');
+        label('Slash when arrows appear', 192, 77, 12);
+        slime({ side: 1, d: 124 });
+        slime({ side: -1, d: 124 });
+        label('Tap either side or press ← →', 192, 197, 13, '#82ffec');
+      } else if (phase === 'lost') {
+        label('KNIGHT FALLS', 192, 54, 29, '#ff8978');
+        label('Score ' + score + '  ·  Best ' + best, 192, 82, 14);
+        label('Tap or press an arrow to retry', 192, 197, 13, '#6effee');
+      } else {
+        label('Score ' + score, 192, 25, 15);
+        label('Best ' + best, 338, 24, 12, '#a4fff6');
+        if (combo > 0) label('+1', 192, 75 + combo * 61, 15, '#fff27b');
+        for (let i = 0; i < 3; i++) {
+          const x = 12 + i * 20,
+            col = i < hp ? '#ff485b' : '#43607a';
+          rect(x + 2, 14, 4, 2, col);
+          rect(x + 8, 14, 4, 2, col);
+          rect(x, 16, 14, 5, col);
+          for (let j = 1; j <= 3; j++) rect(x + j * 2, 19 + j * 2, 14 - j * 4, 2, col);
+        }
+        label('←  Left', 80, 196, 14, '#a1fff2');
+        label('Right  →', 304, 196, 14, '#a1fff2');
+      }
+      for (let m of mobs) slime(m);
+      hero();
+      for (let p of parts) rect(p.x, p.y, 3, 3, p.col);
+      if (hurt > 0.34) rect(0, 0, 384, 216, '#ff292947');
+    }
+    canvas.onpointerdown = (e) => {
+      canvas.focus();
+      const box = canvas.getBoundingClientRect();
+      slash(e.clientX < box.left + box.width / 2 ? -1 : 1);
+    };
+    window.onkeydown = (e) => {
+      const side = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[e.code];
+      if (side) {
+        e.preventDefault();
+        if (!e.repeat) slash(side);
+      }
+    };
+    reset();
+    let last = performance.now();
+    function frame(now) {
+      update(Math.min(0.05, (now - last) / 1000));
+      last = now;
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</html>

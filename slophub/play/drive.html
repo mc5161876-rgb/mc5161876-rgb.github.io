@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neon Drift</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: #180e38;
+        overflow: hidden;
+      }
+      canvas {
+        width: min(100vw, 177.7778dvh);
+        height: auto;
+        image-rendering: pixelated;
+        touch-action: none;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      tabindex="0"
+      width="480"
+      height="270"
+      aria-label="Neon Drift. Tap left or right, or use arrow keys, to steer around traffic."
+    ></canvas>
+    <script>
+      'use strict';
+      const canvas = document.querySelector('canvas'),
+        c = canvas.getContext('2d');
+      const { sin, cos, min, max, round, floor, random, abs, PI } = Math;
+      const mode = new URLSearchParams(location.search).get('mode');
+      const rate = mode === 'turbo' ? 1.35 : mode === 'chill' ? 0.72 : 1;
+      const key = 'slophub-neon-drift-' + rate;
+      let best = 0;
+      try {
+        best = Number(localStorage.getItem(key)) || 0;
+      } catch {}
+      let time = 0,
+        dist = 0,
+        phase = 'ready',
+        last = performance.now(),
+        ended = 0,
+        score = 0,
+        lane = 0,
+        x = 0,
+        speed = 0,
+        traffic = [],
+        next = 0;
+      const ink = '#100d31',
+        pink = '#ff389f',
+        light = '#ffdafb',
+        cyan = '#45f5fa';
+      const box = (x, y, w, h, col) => {
+        c.fillStyle = col;
+        c.fillRect(round(x), round(y), round(w), round(h));
+      };
+      function polygon(col, ...pts) {
+        c.fillStyle = col;
+        c.beginPath();
+        for (let i = 0; i < pts.length; i += 2) c.lineTo(round(pts[i]), round(pts[i + 1]));
+        c.closePath();
+        c.fill();
+      }
+      function text(v, x, y, size, color = light, align = 'center', italic = false) {
+        c.textAlign = align;
+        c.lineJoin = 'round';
+        c.font = (italic ? 'italic ' : '') + '900 ' + size + 'px monospace';
+        c.lineWidth = size > 20 ? 5 : 3;
+        c.strokeStyle = ink;
+        c.strokeText(v, x, y + 2);
+        c.strokeText(v, x, y);
+        c.fillStyle = color;
+        c.fillText(v, x, y);
+      }
+      function gradient(y, h, colors) {
+        let g = c.createLinearGradient(0, y, 0, y + h);
+        colors.forEach((s, i) => g.addColorStop(i / (colors.length - 1), s));
+        return g;
+      }
+      const sky = gradient(0, 115, ['#1e0f52', '#8221b1', '#ed37a0', '#ff8856']);
+      const sun = gradient(17, 100, ['#fff14b', '#ff8b30', '#ff297a']);
+      const road = gradient(110, 160, ['#8e2ba4', '#441c78', '#1a1446', '#241148']);
+      function skyline() {
+        box(0, 0, 480, 116, sky);
+        for (let i = 0; i < 43; i++) {
+          let x = (i * 113) % 480,
+            y = (i * 57) % 82;
+          box(x, y, 1, 1, light);
+          if (i % 7 === 0) {
+            box(x - 2, y, 5, 1, pink);
+            box(x, y - 2, 1, 5, light);
+          }
+        }
+        for (let i = -53; i < 53; i++) {
+          if (i > -16 && (i + 16) % 9 < 2 + floor((i + 16) / 19)) continue;
+          let w = Math.sqrt(53 ** 2 - i ** 2);
+          box(240 - w, 73 + i, w * 2, 1, sun);
+        }
+        for (let l = 0; l < 2; l++) {
+          for (let i = 0; i < 48; i++) {
+            let x = i * 10 - 5,
+              h = round((0.24 + abs(x - 240) / 203) * (12 + ((i * 17 + l * 65) % 52))) * (1 - l * 0.36);
+            if (abs(x - 240) < 24) continue;
+            box(x, 115 - h, 13, h + 1, l ? ink : '#5a1f88');
+            box(x, 114 - h, 13, 1, pink);
+            if (i % 4 === 0) box(x + 6, 106 - h, 1, 10, ink);
+            for (let k = 0; k < h - 3; k += 5)
+              box(x + 1 + ((k + i) % 6), 117 - h + k, 3, 2, (k + i) % 3 === 0 ? cyan : '#e946b2');
+          }
+        }
+      }
+      function palm(x, y, s) {
+        c.save();
+        c.translate(x, y);
+        c.scale(s, s);
+        polygon(ink, -5, 0, 3, 0, 10, -86, 7, -86);
+        for (let j = 0; j < 7; j++) {
+          let a = j * 0.86 - 0.56;
+          c.save();
+          c.translate(8, -84);
+          c.rotate(a);
+          polygon(ink, 0, 0, 12, -7, 23, -6, 33, -2, 43, 12, 27, 4, 23, 0, 23, 4, 11, 3, 9, 0, 8, 4);
+          c.restore();
+        }
+        c.restore();
+      }
+      function scenery() {
+        skyline();
+        box(0, 115, 480, 160, '#241345');
+        polygon(road, 231, 115, 249, 115, 504, 270, -24, 270);
+        const horizon = 115;
+        for (let j = 0; j < 18; j++) {
+          let f = (((j + dist * 0.08) % 18) / 18) ** 2;
+          let w = 9 + 255 * f;
+          box(0, horizon + f * 155, 240 - w, 1, '#b22995');
+          box(240 + w, horizon + f * 155, 240 - w, 1, '#b22995');
+          box(240 - w, horizon + f * 155, w * 2, 1, '#ec42a536');
+        }
+        for (let d of [-1, 1]) {
+          polygon(pink, 240 + d * 9, 115, 240 + d * 264, 270, 240 + d * 245, 270, 240 + d * 8, 115);
+          polygon(light, 240 + d * 9, 115, 240 + d * 258, 270, 240 + d * 255, 270, 240 + d * 8, 115);
+          for (let j = 0; j < 11; j++) {
+            let f = ((j + dist * 0.033) % 11) / 11,
+              f1 = f * f,
+              f2 = (f + 0.038) ** 2;
+            polygon(
+              cyan,
+              240 + d * (3 + f1 * 85),
+              115 + 155 * f1,
+              240 + d * (3 + f2 * 85),
+              115 + 155 * f2,
+              240 + d * (3 + f2 * 90),
+              115 + 155 * f2,
+            );
+          }
+          for (let j = 0; j < 6; j++) {
+            let f = (((j + dist * 0.02) % 6) / 6) ** 2;
+            palm(240 + d * (43 + f * 310), 115 + f * 99, d * (0.14 + f * 1.55));
+          }
+        }
+      }
+      function car(x, y, s, body, shine, tilt = 0) {
+        c.save();
+        c.translate(round(x), round(y));
+        c.scale(s, s);
+        c.rotate(tilt);
+        box(-42, -4, 84, 6, '#110b28aa');
+        for (let d of [-1, 1]) {
+          box(d * 30 - 8, -16, 16, 17, ink);
+          box(d * 39 - 6, -30, 12, 5, body);
+        }
+        polygon(ink, -43, -6, -45, -25, -34, -30, -25, -45, 25, -45, 34, -30, 45, -25, 43, -6);
+        polygon(body, -41, -10, -43, -24, -32, -29, -24, -43, 24, -43, 32, -29, 43, -24, 41, -10);
+        polygon('#221346', -29, -29, -21, -41, 21, -41, 29, -29);
+        polygon('#7633ac', -27, -31, -22, -39, 5, -39, -9, -31);
+        box(-23, -43, 46, 2, shine);
+        for (let i = 0; i < 3; i++) box(-24 - i * 2, -38 + i * 4, 48 + i * 4, 2, ink);
+        box(-43, -26, 86, 3, shine);
+        box(-41, -22, 82, 11, ink);
+        for (let d of [-1, 1]) {
+          box(d * 27 - 13, -21, 26, 8, '#ff295b');
+          box(d * 27 - 11, -20, 22, 3, '#fff4bb');
+          for (let i = 0; i < 3; i++) box(d * (22 + i * 6), -21, 1, 8, ink);
+          box(d * 29 - 5, -8, 10, 5, '#7780bc');
+          box(d * 29 - 4, -7, 8, 3, ink);
+        }
+        box(-9, -16, 18, 6, light);
+        box(-6, -14, 12, 2, ink);
+        c.restore();
+      }
+      function start() {
+        traffic = [];
+        next = 0;
+        lane = x = 0;
+        score = dist = 0;
+        phase = 'play';
+      }
+      function press(dir) {
+        if (phase === 'end' && performance.now() - ended < 380) return;
+        if (phase === 'paused') {
+          phase = 'play';
+          return;
+        }
+        if (phase !== 'play') {
+          start();
+          return;
+        }
+        lane = max(-1, min(1, lane + dir));
+      }
+      function pause() {
+        if (phase === 'play') phase = 'paused';
+      }
+      window.onblur = pause;
+      document.onvisibilitychange = () => {
+        if (document.hidden) pause();
+      };
+      window.onkeydown = (e) => {
+        if (e.code === 'KeyP' && !e.repeat) {
+          if (phase === 'paused') phase = 'play';
+          else pause();
+        }
+        const dirs = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, Space: 0, Enter: 0 };
+        if (Object.hasOwn(dirs, e.code)) {
+          e.preventDefault();
+          if (!e.repeat) press(dirs[e.code]);
+        }
+      };
+      canvas.onpointerdown = (e) => {
+        canvas.focus({ preventScroll: true });
+        press(e.clientX < canvas.getBoundingClientRect().left + canvas.offsetWidth / 2 ? -1 : 1);
+      };
+      function update(dt) {
+        if (phase === 'ready') {
+          dist += dt * 45;
+          return;
+        }
+        if (phase !== 'play') return;
+        time += dt;
+        speed = (53 + min(56, dist * 0.013)) * rate;
+        dist += speed * dt;
+        score = floor(dist);
+        x += max(-dt * 6, min(dt * 6, lane - x));
+        if (dist >= next) {
+          const n = floor(random() * 3) - 1;
+          traffic.push({ lane: n, start: dist });
+          if (dist > 390 && random() < 0.5) traffic.push({ lane: n === 1 ? -1 : n + 1, start: dist });
+          next = dist + 93 + random() * 33;
+        }
+        for (let v of traffic) {
+          let z = (dist - v.start) / 126;
+          if (z > 0.916 && z < 1.032 && abs(v.lane - x) < 0.66) {
+            phase = 'end';
+            ended = performance.now();
+            best = max(best, score);
+            try {
+              localStorage.setItem(key, best);
+            } catch {}
+          }
+        }
+        traffic = traffic.filter((v) => dist - v.start < 151);
+      }
+      function draw() {
+        scenery();
+        for (let i = traffic.length - 1; i >= 0; i--) {
+          const v = traffic[i],
+            z = ((dist - v.start) / 126) ** 3;
+          car(
+            240 + v.lane * (5 + 118 * z),
+            115 + 115 * z,
+            0.07 + z * 0.92,
+            v.lane ? '#ff7724' : '#14adc4',
+            v.lane ? '#ffea50' : cyan,
+          );
+        }
+        let cx = 240 + x * 123;
+        for (let d of [-1, 1]) {
+          const h = 12 + sin(dist * 1.03) * 7;
+          polygon(cyan, cx + d * 29 - 4, 224, cx + d * 29 + 4, 224, cx + d * 29, 224 + h);
+        }
+        car(cx, 230, 1, '#a341fd', '#f693ff', (lane - x) * 0.12);
+        text('BEST ' + best + ' m', 470, 20, 12, light, 'right');
+        if (phase === 'play') {
+          text(score + ' m', 11, 22, 16, light, 'left');
+          text('◀', 33, 244, 24, cyan);
+          text('▶', 447, 244, 24, cyan);
+          return;
+        }
+        if (phase !== 'ready') box(0, 0, 480, 270, '#15072077');
+        const title = phase === 'ready' ? 'NEON DRIFT' : phase === 'paused' ? 'PAUSED' : 'WRECKED';
+        text(title, 238, 79, 38, pink, 'center', true);
+        text(title, 240, 75, 38, light, 'center', true);
+        if (phase !== 'ready') text(score + ' m', 240, 104, 17, cyan);
+        box(154, 129, 172, 35, ink);
+        box(157, 132, 166, 26, pink);
+        box(157, 132, 166, 3, light);
+        text(
+          phase === 'ready' ? 'START ENGINE' : phase === 'paused' ? 'RESUME' : 'TRY AGAIN',
+          240,
+          151,
+          17,
+        );
+        text('Tap either side or use ← → to dodge traffic', 240, 258, 13);
+      }
+      function frame(now) {
+        let dt = min(0.05, (now - last) / 1000);
+        last = now;
+        while (dt > 0) {
+          let d = min(dt, 1 / 90);
+          update(d);
+          dt -= d;
+        }
+        draw();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
