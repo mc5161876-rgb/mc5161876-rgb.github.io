@@ -12,6 +12,7 @@ const main = $('#games'),
   dialog = $('dialog'),
   panel = $('#panel'),
   search = $('.search input');
+const exploreHeading = $('#heading').innerHTML;
 const dataKey = 'slophub.preview.v1';
 const state = { name: 'Player', stars: [], posts: [], remixes: [], friends: [] };
 try {
@@ -214,7 +215,7 @@ function render() {
       ? icon('star') + 'Starred'
       : friends
         ? icon('people') + 'Friends'
-        : icon('flame') + 'Fresh slop';
+        : exploreHeading;
   document.querySelectorAll('[data-view]').forEach((b) => {
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
@@ -374,7 +375,9 @@ function friendLink(link) {
     const url = new URL(link);
     if (
       url.origin !== location.origin ||
-      url.pathname !== location.pathname ||
+      !['./', 'index.html', 'drip.html'].some(
+        (path) => new URL(path, location.href).pathname === url.pathname,
+      ) ||
       !url.hash.startsWith('#list/')
     )
       return null;

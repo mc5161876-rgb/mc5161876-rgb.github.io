@@ -16,6 +16,14 @@ const { AxeBuilder } = require('@axe-core/playwright');
     const click = (s) => p.locator(s).first().click();
     const act = (s) => click('[data-act="' + s + '"]');
     const count = async (n) => assert.equal(await p.locator('article').count(), n);
+    const heading = async (name) => assert.equal((await p.locator('#heading').innerText()).trim(), name);
+    const home = async () => {
+      await p.locator('.hero').waitFor();
+      assert.equal(new URL(p.url()).pathname, new URL(url).pathname);
+      await heading('Explore games');
+      assert.equal(await p.locator('input[type=search]').inputValue(), '');
+      await count(8);
+    };
     const testAxe = async () => {
       if (engine === chromium) {
         let { violations } = await new AxeBuilder({ page: p }).analyze();
@@ -26,7 +34,8 @@ const { AxeBuilder } = require('@axe-core/playwright');
       }
     };
     await p.goto(url);
-    await count(8);
+    await home();
+    await p.evaluate(() => document.fonts.ready);
     await testAxe();
     for (const width of [
       320, 355, 375, 386, 390, 428, 560, 570, 680, 695, 768, 881, 903, 1024, 1031, 1080, 1250, 1440,
@@ -35,7 +44,7 @@ const { AxeBuilder } = require('@axe-core/playwright');
       await p.setViewportSize({ width, height: 810 });
       const overflow = await p.evaluate(() => [
         document.documentElement.scrollWidth,
-        ...[...document.querySelectorAll('.top,.info')]
+        ...[...document.querySelectorAll('.top,.info,.controls,#heading')]
           .filter((n) => n.scrollWidth > n.clientWidth + 1)
           .map((n) => n.innerText),
       ]);
@@ -43,8 +52,14 @@ const { AxeBuilder } = require('@axe-core/playwright');
     }
     await p.setViewportSize({ width: 390, height: 840 });
     await p.fill('input[type=search]', 'cat pilot');
+    await heading('Search results');
     await count(1);
     await p.fill('input[type=search]', '');
+    await home();
+    await p.fill('input[type=search]', 'no matching games');
+    await count(0);
+    await click('.empty [data-act=reset]');
+    await home();
     await act('filters');
     await p.selectOption('[name=genre]', 'Racing');
     await count(2);
@@ -54,7 +69,10 @@ const { AxeBuilder } = require('@axe-core/playwright');
     assert.equal(await p.locator('h3 a').first().innerText(), 'Neon Drift');
     await click('[data-star=pond]');
     await click('[data-view=stars]');
+    await heading('Starred');
     await count(1);
+    await click('header .logo');
+    await home();
     await p.reload();
     await click('[data-view=stars]');
     await count(1);
@@ -67,7 +85,9 @@ const { AxeBuilder } = require('@axe-core/playwright');
     await click('#import button');
     await act('accept');
     await count(2);
-    await click('[data-view=explore]');
+    await heading('Friends');
+    await click('header .logo');
+    await home();
     await click('h3 a');
     await act('launch');
     await p.frameLocator('iframe').locator('canvas').waitFor();

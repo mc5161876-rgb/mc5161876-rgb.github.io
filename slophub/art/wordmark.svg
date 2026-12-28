@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1084 276" role="img" aria-label="SlopHub">
+  <defs>
+    <!-- Each drip is part of the letter's contour. -->
+    <path id="S" d="M149 94C126 83 98 80 90 88C82 98 107 100 130 108C166 120 180 138 173 165Q167 193 129 203C115 207 118 217 118 237C118 260 85 260 85 237L85 218Q85 208 75 208C51 207 25 199 19 190C10 178 21 143 36 144C50 144 85 160 97 150C107 140 84 137 58 128C25 117 12 101 19 76C29 37 85 24 137 37Q171 44 168 64C166 78 160 98 149 94Z"/>
+    <path id="l" d="M179 42Q179 21 199 18Q217 15 235 20Q249 24 247 44L243 163Q243 192 224 194Q201 198 186 192Q172 187 174 166Z"/>
+    <path id="o" fill-rule="evenodd" d="M241 135C241 88 276 60 324 60C372 60 409 87 409 134C409 174 383 198 362 201C347 204 359 229 340 229C319 229 332 207 314 206C270 203 241 179 241 135Z M312 134C312 161 339 162 339 134C339 106 312 105 312 134Z"/>
+    <path id="p" fill-rule="evenodd" d="M406 86Q405 60 421 56C438 52 460 50 467 65C498 39 565 52 565 120C565 190 510 204 476 184L476 222Q476 241 455 242L423 242Q403 242 404 219Z M472 123C472 152 500 152 500 122C500 94 472 94 472 123Z"/>
+    <path id="H" d="M572 52Q571 28 593 27L620 27Q642 27 642 48L642 82Q642 89 649 89L671 89Q678 89 678 82L679 45Q679 21 700 21L730 21Q751 21 751 47L750 175Q750 198 728 198L700 198C677 198 680 176 679 161Q679 151 670 151L648 151Q641 151 641 159L641 184Q641 204 624 206C606 207 571 211 571 183Z"/>
+    <path id="u" d="M746 86Q746 64 765 62L794 62Q812 63 812 83L812 129C812 151 839 150 839 127L839 80Q839 60 859 59L887 59Q907 59 907 79L907 178Q907 199 893 201C883 202 885 218 885 232C885 253 851 253 851 232Q851 202 844 198Q839 196 838 188C810 217 744 210 745 146Z"/>
+    <path id="b" fill-rule="evenodd" d="M902 44Q901 24 917 21L947 18Q969 16 970 39L971 70C1005 46 1067 67 1067 131C1067 183 1025 217 971 196C960 192 957 198 956 211C955 237 924 236 924 215Q924 206 916 204Q905 203 905 185Z M970 132C970 162 999 161 999 131C999 103 970 104 970 132Z"/>
+    <g id="letters">
+      <use xlink:href="#S" transform="rotate(-10 92 120)"/>
+      <use xlink:href="#l" transform="rotate(6 210 100)"/>
+      <use xlink:href="#o" transform="rotate(-6 325 134)"/>
+      <use xlink:href="#p" transform="rotate(5 485 124)"/>
+      <use xlink:href="#H" transform="rotate(-5 660 115)"/>
+      <use xlink:href="#u" transform="rotate(5 825 130)"/>
+      <use xlink:href="#b" transform="rotate(-9 978 110)"/>
+    </g>
+    <clipPath id="c1"><use xlink:href="#S"/></clipPath>
+    <clipPath id="c2"><use xlink:href="#l"/></clipPath>
+    <clipPath id="c3"><use xlink:href="#o"/></clipPath>
+    <clipPath id="c4"><use xlink:href="#p"/></clipPath>
+    <clipPath id="c5"><use xlink:href="#H"/></clipPath>
+    <clipPath id="c6"><use xlink:href="#u"/></clipPath>
+    <clipPath id="c7"><use xlink:href="#b"/></clipPath>
+  </defs>
+  <g stroke="#261339" fill="#261339" stroke-linejoin="round" stroke-width="16">
+    <use xlink:href="#letters" transform="translate(1 10)"/>
+    <use xlink:href="#letters"/><circle cx="325" cy="134" r="26"/><circle cx="485" cy="124" r="26"/><circle cx="988" cy="131" r="26"/>
+  </g>
+  <g stroke="#261339" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-10 92 120)">
+      <use xlink:href="#S" fill="#8cda0e"/>
+      <g clip-path="url(#c1)"><use xlink:href="#S" y="-13" x="-3" fill="#cbff34" stroke="none"/></g>
+      <use xlink:href="#S" fill="none"/>
+      <path d="M46 73Q58 55 93 53M110 53L116 54" stroke="#fff" stroke-width="10" fill="none"/>
+    </g>
+    <g transform="rotate(6 210 100)">
+      <use xlink:href="#l" fill="#ffa610"/>
+      <g clip-path="url(#c2)"><use xlink:href="#l" y="-13" x="-3" fill="#ffde30" stroke="none"/></g>
+      <use xlink:href="#l" fill="none"/>
+      <path d="M199 71L200 46Q200 40 206 40" stroke="white" stroke-width="10" fill="none"/>
+    </g>
+    <g transform="rotate(-6 325 134)">
+      <use xlink:href="#o" fill="#22aae6"/>
+      <g clip-path="url(#c3)"><use xlink:href="#o" y="-13" x="-3" fill="#57e3ff" stroke="none"/></g>
+      <use xlink:href="#o" fill="none"/>
+      <path d="M267 119Q272 96 301 86M317 83H321" stroke="white" stroke-width="10" fill="none"/>
+    </g>
+    <g transform="rotate(5 485 124)">
+      <use xlink:href="#p" fill="#ff622e"/>
+      <g clip-path="url(#c4)"><use xlink:href="#p" y="-13" x="-3" fill="#ff9831" stroke="none"/></g>
+      <use xlink:href="#p" fill="none"/>
+      <path d="M426 108V87Q426 76 436 76H442M491 76Q503 71 515 77" stroke="white" stroke-width="9" fill="none"/>
+    </g>
+    <g transform="rotate(-5 660 115)">
+      <use xlink:href="#H" fill="#87d910"/>
+      <g clip-path="url(#c5)"><use xlink:href="#H" y="-13" x="-3" fill="#c8ff36" stroke="none"/></g>
+      <use xlink:href="#H" fill="none"/>
+      <path d="M594 84V57Q594 48 603 48H609M700 66V50Q700 42 708 42H715" stroke="white" stroke-width="10" fill="none"/>
+    </g>
+    <g transform="rotate(5 825 130)">
+      <use xlink:href="#u" fill="#cbbfea"/>
+      <g clip-path="url(#c6)"><use xlink:href="#u" y="-13" x="-3" fill="#fffdf7" stroke="none"/></g>
+      <use xlink:href="#u" fill="none"/>
+    </g>
+    <g transform="rotate(-9 978 110)">
+      <use xlink:href="#b" fill="#22aae6"/>
+      <g clip-path="url(#c7)"><use xlink:href="#b" y="-13" x="-3" fill="#57e3ff" stroke="none"/></g>
+      <use xlink:href="#b" fill="none"/>
+      <path d="M925 89V53Q925 43 933 43H940M925 108V112" stroke="white" stroke-width="10" fill="none"/>
+    </g>
+  </g>
+</svg>

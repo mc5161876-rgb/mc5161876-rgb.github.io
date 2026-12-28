@@ -2,6 +2,8 @@
 
 The arcade is a static site at [mc5161876-rgb.github.io/slophub/](https://mc5161876-rgb.github.io/slophub/). Serve the repository root to test the relative links to the existing portfolio games, media and clips. No build is needed.
 
+The [drip design](https://mc5161876-rgb.github.io/slophub/drip.html) shares the catalog, controls and local saves with the pixel design. Its wordmark, header drips, star, controller and smiley are original SVGs in `slophub/art/`. Both pages can import shared lists from either design.
+
 The first four titles run in local frames. The other four entries link to Mario's browser games and Breakline releases. Demo profiles and baseline star counts are samples. Browser storage holds individual saves, stars, settings, HTTPS game links and saved lists. A shared list includes the chosen nickname and catalog IDs. A review link includes a preset and plain text. Only built-in games can be opened from shared links. No server accepts uploads or makes changes to anyone else's account or code.
 
 ## Checks
@@ -12,15 +14,18 @@ Use a temporary directory for test dependencies. Run the server from the reposit
 python3 -m http.server 4387 --bind 127.0.0.1
 ```
 
-Run the following from the same directory in another terminal. Set URL to the deployed arcade URL with a trailing slash to check the public copy.
+Run the following from the same directory in another terminal. To check the public copy, substitute the live site for the localhost address below.
 
 ```sh
 deps=$(mktemp -d)
 npm install --prefix "$deps" --no-audit --no-fund playwright @axe-core/playwright
 "$deps/node_modules/.bin/playwright" install chromium webkit
 export NODE_PATH="$deps/node_modules"
-node tools/slophub/test.cjs
-node tools/slophub/links.cjs
+for URL in http://127.0.0.1:4387/slophub/ http://127.0.0.1:4387/slophub/drip.html; do
+  export URL
+  node tools/slophub/test.cjs
+  node tools/slophub/links.cjs
+done
 ```
 
 ## Artwork
