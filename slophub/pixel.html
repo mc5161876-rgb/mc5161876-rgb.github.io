@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SlopHub — The AI game arcade</title>
+    <meta
+      name="description"
+      content="Fly a cat, drift through neon traffic, and explore games made with AI. Play instantly or send a friend your own remix."
+    />
+    <meta name="theme-color" content="#fffaf1" />
+    <meta property="og:title" content="SlopHub — The AI game arcade" />
+    <meta property="og:image" content="https://mc5161876-rgb.github.io/slophub/art/sky.webp" />
+    <link rel="icon" href="art/slime.svg" />
+    <link rel="preload" href="fonts/titan.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="arcade.css" />
+    <script defer src="arcade.js?v=drip-home"></script>
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="gamepad" viewBox="0 0 24 24">
+        <path d="M7 5h10c3 0 4 3 5 10 1 5-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3C3 8 4 5 7 5Z" />
+        <path d="M6 11h4m-2-2v4m7-1h.1M18 10h.1" />
+      </symbol>
+      <symbol id="star" viewBox="0 0 24 24">
+        <path d="m12 2 3.3 6.5 7.1 1-5.2 5 .9 7.1-6.1-3.3-6.4 3.3 1.2-7.1-5.2-5 7.1-1Z" />
+      </symbol>
+      <symbol id="people" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.8" />
+        <path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1" />
+      </symbol>
+      <symbol id="find" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7.5" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
+      <symbol id="dice" viewBox="0 0 24 24">
+        <g transform="rotate(-14 12 12)">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <path stroke-width="3.1" d="M8 8h.1M16 16h.1M12 12h.1M16 8h.1M8 16h.1" />
+        </g>
+      </symbol>
+      <symbol id="filter" viewBox="0 0 24 24">
+        <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+        <circle cx="9.5" cy="7" r="2.5" />
+        <circle cx="14.5" cy="17" r="2.5" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8Z" /></symbol>
+      <symbol id="share" viewBox="0 0 24 24">
+        <path d="m9 15 6-6m-4-2 3-3a4.95 4.95 0 0 1 7 7l-3 3m-5 3-3 3a4.95 4.95 0 0 1-7-7l3-3" />
+      </symbol>
+      <symbol id="remix" viewBox="0 0 24 24">
+        <path d="M6 8v3q0 3 6 3t6-3V8m-6 6v3" />
+        <circle cx="6" cy="5" r="2.6" />
+        <circle cx="18" cy="5" r="2.6" />
+        <circle cx="12" cy="19" r="2.6" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12" /></symbol>
+      <symbol id="spark" viewBox="0 0 20 20">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M9 0h2v6h2v2h3v1h4v2h-4v1h-3v2h-2v6H9v-6H7v-2H4v-1H0V9h4V8h3V6h2Z"
+        />
+      </symbol>
+      <symbol id="flame" viewBox="0 0 24 26">
+        <path
+          stroke="none"
+          fill="#241932"
+          d="M11 0h4v2h2v3h2v5h2V8h2v6h1v6h-2v3h-3v2H5v-2H2v-3H0v-7h2V9h2V7h2v4h2V8h2V5h1Z"
+        />
+        <path
+          stroke="none"
+          fill="#ff6035"
+          d="M13 3h2v3h2v7h3v-1h1v3h1v4h-2v3h-3v1H6v-2H4v-2H2v-5h2v-2h1v3h3v-2h2v-3h2V7h1Z"
+        />
+        <path stroke="none" fill="#ffda39" d="M12 12h2v4h2v2h1v4h-2v1H8v-2H7v-3h3v-3h2Z" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap top">
+        <a href="pixel.html" class="logo"><img width="42" height="36" src="art/slime.svg" alt="" />SlopHub</a>
+        <nav aria-label="Library">
+          <button data-view="explore" aria-current="page">
+            <svg><use href="#gamepad" /></svg>Explore
+          </button>
+          <button data-view="stars">
+            <svg><use href="#star" /></svg>Starred
+          </button>
+          <button data-view="friends">
+            <svg><use href="#people" /></svg>Friends
+          </button>
+        </nav>
+        <label class="search"
+          ><svg><use href="#find" /></svg
+          ><input
+            type="search"
+            placeholder="Search games"
+            aria-label="Search games"
+            maxlength="80"
+          /><kbd>/</kbd></label
+        >
+        <button class="btn purple post" data-act="post">
+          <svg><use href="#add" /></svg>Post a game
+        </button>
+        <button class="avatar" aria-label="Your profile" data-act="profile">
+          <img src="art/player.svg" alt="" />
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" aria-labelledby="title">
+        <img class="scene" src="art/arcade.webp" fetchpriority="high" alt="" />
+        <div class="banner">
+          <h1 id="title" aria-label="SlopHub">
+            <span aria-hidden="true">Slop<b>Hub</b></span>
+          </h1>
+          <p>
+            <span>Games made with AI.<br />Play them, star them, remix them.</span
+            ><span class="compact">AI-made games.<br />Play, star, remix.</span>
+          </p>
+          <button class="btn yellow" data-act="surprise">
+            <svg><use href="#dice" /></svg>Surprise me
+          </button>
+        </div>
+        <svg class="twinkle one"><use href="#spark" /></svg
+        ><svg class="twinkle two"><use href="#spark" /></svg>
+      </section>
+      <section aria-labelledby="heading" id="shelf">
+        <div class="controls">
+          <h2 id="heading">
+            <svg><use href="#flame" /></svg>Explore games
+          </h2>
+          <div class="tools">
+            <div class="sort">
+              <button data-sort="new" aria-pressed="true">Newest</button
+              ><button data-sort="stars" aria-pressed="false">Most stars</button>
+            </div>
+            <button class="btn small" data-act="filters" aria-expanded="false" aria-controls="filters">
+              <svg><use href="#filter" /></svg>Filters
+            </button>
+          </div>
+        </div>
+        <div id="extra"></div>
+        <div id="filters" hidden></div>
+        <p class="sr" id="count" role="status"></p>
+        <div class="grid" id="games"></div>
+        <noscript
+          >Turn on JavaScript for the arcade or <a href="../games/">visit the game library</a>.</noscript
+        >
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="logo" href="pixel.html"><img alt="" src="art/slime.svg" width="30" />SlopHub</a
+      ><span class="notice">Playable preview · Sample star counts</span
+      ><button data-act="about">How it works</button><button data-act="post">Post a game</button>
+    </footer>
+    <dialog aria-labelledby="dialog-title"><div id="panel"></div></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

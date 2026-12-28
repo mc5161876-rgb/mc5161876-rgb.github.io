@@ -51,7 +51,7 @@ const assert = require('node:assert/strict');
   await act(q, 'accept');
   assert.equal(q.url(), pageRoot.href);
   assert.equal(await q.locator('article').count(), 2);
-  for (const path of ['./', 'drip.html', 'mix.html']) {
+  for (const path of ['./', 'pixel.html', 'mix.html']) {
     const other = new URL(path, pageRoot);
     if (other.pathname === pageRoot.pathname) continue;
     await p.goto(other.href);
@@ -63,6 +63,13 @@ const assert = require('node:assert/strict');
     await p.click('#import button');
     await act(p, 'accept');
     assert.equal(await p.locator('article').count(), 2);
+  }
+  if (pageRoot.pathname.endsWith('/')) {
+    const legacy = new URL('drip.html?source=shared#play/pond-turbo', pageRoot);
+    await q.goto(legacy.href);
+    await q.waitForURL(pageRoot.href + legacy.search + legacy.hash);
+    await q.locator('dialog[open] #dialog-title').waitFor();
+    assert.equal(await q.locator('#dialog-title').innerText(), 'Lily Leap Turbo');
   }
   await q.goto(url);
   for (const id of ['sky', 'drive', 'crypt', 'pond']) {
