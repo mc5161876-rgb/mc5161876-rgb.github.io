@@ -375,7 +375,7 @@ function friendLink(link) {
     const url = new URL(link);
     if (
       url.origin !== location.origin ||
-      !['./', 'index.html', 'drip.html'].some(
+      !['./', 'index.html', 'drip.html', 'mix.html'].some(
         (path) => new URL(path, location.href).pathname === url.pathname,
       ) ||
       !url.hash.startsWith('#list/')

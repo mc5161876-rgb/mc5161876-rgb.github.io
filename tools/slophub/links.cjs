@@ -51,16 +51,19 @@ const assert = require('node:assert/strict');
   await act(q, 'accept');
   assert.equal(q.url(), pageRoot.href);
   assert.equal(await q.locator('article').count(), 2);
-  const other = new URL(pageRoot.pathname.endsWith('/drip.html') ? './' : 'drip.html', pageRoot);
-  await p.goto(other.href);
-  await p.click('[data-view=stars]');
-  assert.equal(await p.locator('article').count(), 2);
-  await p.click('[data-view=friends]');
-  await act(p, 'import');
-  await p.fill('#import input', link);
-  await p.click('#import button');
-  await act(p, 'accept');
-  assert.equal(await p.locator('article').count(), 2);
+  for (const path of ['./', 'drip.html', 'mix.html']) {
+    const other = new URL(path, pageRoot);
+    if (other.pathname === pageRoot.pathname) continue;
+    await p.goto(other.href);
+    await p.click('[data-view=stars]');
+    assert.equal(await p.locator('article').count(), 2);
+    await p.click('[data-view=friends]');
+    await act(p, 'import');
+    await p.fill('#import input', link);
+    await p.click('#import button');
+    await act(p, 'accept');
+    assert.equal(await p.locator('article').count(), 2);
+  }
   await q.goto(url);
   for (const id of ['sky', 'drive', 'crypt', 'pond']) {
     await q.click('a[href="#play/' + id + '"]');
