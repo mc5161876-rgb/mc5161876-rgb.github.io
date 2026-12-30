@@ -631,6 +631,8 @@ form > * + * {
 }
 .stage {
   aspect-ratio: 16/9;
+  max-width: calc((90dvh - 30px) * 16 / 9);
+  margin-inline: auto;
   border-radius: 14px;
   overflow: hidden;
   position: relative;
@@ -656,6 +658,30 @@ form > * + * {
 }
 .stage:has(.btn) img {
   opacity: 0.8;
+}
+/* Leave room to close the game beside the canvas, even without native fullscreen. */
+@media (orientation: landscape) and (max-height: 680px) {
+  dialog.wide:has(.stage :is(iframe, video)) {
+    width: min(98vw, 940px);
+    max-width: 98vw;
+    max-height: 95dvh;
+  }
+  #panel:has(.stage :is(iframe, video)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  #panel .stage:has(iframe, video) {
+    grid-row: 1;
+    width: min(calc(100% - 96px), (95dvh - 36px) * 16 / 9);
+    max-width: none;
+    margin: 0 auto 12px;
+  }
+  #panel:has(.stage :is(iframe, video)) .close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
 }
 label.field {
   display: grid;
@@ -1173,6 +1199,10 @@ details > * + * {
 }
 .notice {
   color: #665972;
+}
+#extra [aria-pressed='true']::before {
+  content: '✓';
+  font-weight: 1000;
 }
 @media (max-width: 680px) {
   .notice {

@@ -29,7 +29,7 @@
     width="384"
     height="216"
     tabindex="0"
-    aria-label="Skull Knight. Tap the left or right side or press the left and right arrows to swing your sword when slimes cross the glowing marks."
+    aria-label="Skull Knight. Tap the left or right side or press the left and right arrows to swing your sword when an arrow appears. Press P to pause or resume."
   ></canvas>
   <script>
     'use strict';
@@ -43,7 +43,7 @@
     const floor = 160,
       ink = '#070925',
       reach = chill ? 85 : 69;
-    let best = 0,
+    let best = highScore(),
       t = 0,
       score,
       phase,
@@ -55,9 +55,14 @@
       swing,
       hurt,
       combo;
-    try {
-      best = Number(localStorage.getItem(key)) || 0;
-    } catch {}
+    function highScore(score = 0) {
+      try {
+        const saved = Number(localStorage.getItem(key));
+        if (Number.isSafeInteger(saved) && saved >= score) return saved;
+        if (score > 0) localStorage.setItem(key, score);
+      } catch {}
+      return score;
+    }
     function rect(x, y, w, h, col) {
       c.fillStyle = col;
       c.fillRect(Math.round(x), Math.round(y), w, h);
@@ -240,7 +245,18 @@
       phase = 'ready';
       spawn = 0;
     }
+    function pause() {
+      if (phase === 'play') phase = 'paused';
+    }
+    window.addEventListener('blur', pause, true);
+    document.onvisibilitychange = () => {
+      if (document.hidden) pause();
+    };
     function slash(side) {
+      if (phase === 'paused') {
+        phase = 'play';
+        return;
+      }
       if (phase === 'lost' && hurt <= 0) reset();
       if (phase === 'ready') {
         phase = 'play';
@@ -256,12 +272,7 @@
         if (m.side !== side || m.d > reach) return true;
         score++;
         combo = 0.32;
-        if (score > best) {
-          best = score;
-          try {
-            localStorage.setItem(key, best);
-          } catch {}
-        }
+        if (score > best) best = highScore(score);
         for (let i = 0; i < 22; i++)
           parts.push({
             x: 192 + side * m.d,
@@ -274,6 +285,7 @@
       });
     }
     function update(dt) {
+      if (phase === 'paused') return;
       t += dt;
       hurt = Math.max(0, hurt - dt);
       swing = Math.max(0, swing - dt);
@@ -316,8 +328,12 @@
         label('Best ' + best, 338, 24, 12, '#a4fff6');
         if (combo > 0) label('+1', 192, 75 + combo * 61, 15, '#fff27b');
         for (let i = 0; i < 3; i++) {
-          const x = 12 + i * 20,
-            col = i < hp ? '#ff485b' : '#43607a';
+          const x = 12 + i * 20;
+          if (i >= hp) {
+            label('×', x + 7, 26, 15, '#b1cde0');
+            continue;
+          }
+          const col = '#ff485b';
           rect(x + 2, 14, 4, 2, col);
           rect(x + 8, 14, 4, 2, col);
           rect(x, 16, 14, 5, col);
@@ -330,6 +346,12 @@
       hero();
       for (let p of parts) rect(p.x, p.y, 3, 3, p.col);
       if (hurt > 0.34) rect(0, 0, 384, 216, '#ff292947');
+      if (phase === 'paused') {
+        rect(0, 0, 384, 216, '#070925bb');
+        label('PAUSED', 192, 91, 32, '#ffefb2');
+        const resume = document.hasFocus() ? 'Tap or press P to resume' : 'Tap or click to resume';
+        label(resume, 192, 125, 16, '#a1fff2');
+      }
     }
     canvas.onpointerdown = (e) => {
       canvas.focus();
@@ -337,6 +359,10 @@
       slash(e.clientX < box.left + box.width / 2 ? -1 : 1);
     };
     window.onkeydown = (e) => {
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (phase === 'paused') phase = 'play';
+        else pause();
+      }
       const side = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[e.code];
       if (side) {
         e.preventDefault();

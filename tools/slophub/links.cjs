@@ -33,6 +33,7 @@ const assert = require('node:assert/strict');
   await act(q, 'launch');
   await q.frameLocator('iframe').locator('canvas').waitFor();
   await act(q, 'adopt');
+  await q.waitForSelector('article a[href="#play/pond-turbo"]');
   assert.equal(q.url(), pageRoot.href);
   assert.equal(await q.locator('h3').first().innerText(), 'Lily Leap Turbo');
   await q.reload();
@@ -49,6 +50,7 @@ const assert = require('node:assert/strict');
   assert.equal(link, pageRoot.href + '#list/Player/drive,sky');
   await q.goto(link);
   await act(q, 'accept');
+  await q.waitForSelector('[data-act=unlist]');
   assert.equal(q.url(), pageRoot.href);
   assert.equal(await q.locator('article').count(), 2);
   for (const path of ['./', 'pixel.html', 'mix.html']) {
@@ -62,6 +64,7 @@ const assert = require('node:assert/strict');
     await p.fill('#import input', link);
     await p.click('#import button');
     await act(p, 'accept');
+    await p.waitForSelector('[data-act=unlist]');
     assert.equal(await p.locator('article').count(), 2);
   }
   if (pageRoot.pathname.endsWith('/')) {

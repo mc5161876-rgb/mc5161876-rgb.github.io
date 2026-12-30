@@ -8,25 +8,26 @@ The first four titles run in local frames. The other four entries link to Mario'
 
 ## Checks
 
-Use a temporary directory for test dependencies. Run the server from the repository root in one terminal.
+The SlopHub workflow runs on relevant pull requests and pushes to main. Run the same suite locally from the repository root. Use a temporary directory for dependencies and keep the server running in a separate terminal.
 
 ```sh
 python3 -m http.server 4387 --bind 127.0.0.1
 ```
 
-Run the following from the same directory in another terminal. To check the public copy, substitute the live site for the localhost address below.
-
 ```sh
 deps=$(mktemp -d)
-npm install --prefix "$deps" --no-audit --no-fund playwright @axe-core/playwright
-"$deps/node_modules/.bin/playwright" install chromium webkit
+npm install --prefix "$deps" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund \
+  playwright@1.64.1 playwright-core@1.64.1 @axe-core/playwright@4.14.1
+"$deps/node_modules/.bin/playwright" install chromium webkit firefox
 export NODE_PATH="$deps/node_modules"
-for URL in http://127.0.0.1:4387/slophub/ http://127.0.0.1:4387/slophub/pixel.html http://127.0.0.1:4387/slophub/mix.html; do
-  export URL
-  node tools/slophub/test.cjs
-  node tools/slophub/links.cjs
-done
+bash tools/slophub/check.sh
 ```
+
+- `test.cjs` covers the catalog, accessibility, keyboard navigation, posts, clips and remixes. `links.cjs` exercises sharing between independent browser contexts. Both run twice per layout without retries.
+- `node --test tools/slophub/player.cjs tools/slophub/library.cjs` checks rotation, fullscreen input, pause, two-tab saves, invalid records, storage errors and recovery after a missed game load.
+- `fuzz.cjs` exercises randomized catalog actions and link inputs in Chromium, WebKit and Firefox. `gameplay.cjs` runs 100 seeded simulations for each game and speed in Chromium. Reproduce a failing sequence with `SEED=7 node tools/slophub/gameplay.cjs` or `ENGINE=webkit SEED=7 node tools/slophub/fuzz.cjs`.
+
+Use `URL=https://mc5161876-rgb.github.io/slophub/` before an individual command to check the published arcade. Use the trailing slash for the full suite. Each run uses fresh browser profiles. Storage and network fault simulations stay in those profiles.
 
 ## Artwork
 

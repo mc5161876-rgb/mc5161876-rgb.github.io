@@ -39,10 +39,15 @@
       const mode = new URLSearchParams(location.search).get('mode');
       const rate = mode === 'turbo' ? 1.35 : mode === 'chill' ? 0.72 : 1;
       const key = 'slophub-neon-drift-' + rate;
-      let best = 0;
-      try {
-        best = Number(localStorage.getItem(key)) || 0;
-      } catch {}
+      let best = highScore();
+      function highScore(score = 0) {
+        try {
+          const saved = Number(localStorage.getItem(key));
+          if (Number.isSafeInteger(saved) && saved >= score) return saved;
+          if (score > 0) localStorage.setItem(key, score);
+        } catch {}
+        return score;
+      }
       let time = 0,
         dist = 0,
         phase = 'ready',
@@ -218,7 +223,7 @@
       function pause() {
         if (phase === 'play') phase = 'paused';
       }
-      window.onblur = pause;
+      window.addEventListener('blur', pause, true);
       document.onvisibilitychange = () => {
         if (document.hidden) pause();
       };
@@ -259,10 +264,7 @@
           if (z > 0.916 && z < 1.032 && abs(v.lane - x) < 0.66) {
             phase = 'end';
             ended = performance.now();
-            best = max(best, score);
-            try {
-              localStorage.setItem(key, best);
-            } catch {}
+            best = highScore(max(score, best));
           }
         }
         traffic = traffic.filter((v) => dist - v.start < 151);
