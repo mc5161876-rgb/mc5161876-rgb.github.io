@@ -42,10 +42,15 @@
       const mode = new URLSearchParams(location.search).get('mode');
       const rate = mode === 'turbo' ? 1.32 : mode === 'chill' ? 0.74 : 1;
       const key = 'slophub-cat-pilot-' + rate;
-      let best = 0;
-      try {
-        best = Number(localStorage.getItem(key)) || 0;
-      } catch {}
+      let best = highScore();
+      function highScore(score = 0) {
+        try {
+          const saved = Number(localStorage.getItem(key));
+          if (Number.isSafeInteger(saved) && saved >= score) return saved;
+          if (score > 0) localStorage.setItem(key, score);
+        } catch {}
+        return score;
+      }
       const ink = '#391d50',
         white = '#fff5ce',
         sun = '#ffdd60';
@@ -140,10 +145,7 @@
         phase = 'end';
         ended = performance.now();
         holding = false;
-        best = max(score, best);
-        try {
-          localStorage.setItem(key, best);
-        } catch {}
+        best = highScore(max(score, best));
         burst(90, y, '#ff5752', 30);
       }
       function burst(x, y, color, count) {
@@ -170,7 +172,7 @@
         holding = false;
         if (phase === 'play') phase = 'paused';
       }
-      window.onblur = pause;
+      window.addEventListener('blur', pause, true);
       document.onvisibilitychange = () => {
         if (document.hidden) pause();
       };

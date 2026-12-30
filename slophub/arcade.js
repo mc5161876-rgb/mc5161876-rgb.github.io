@@ -1,7 +1,8 @@
 'use strict';
 const $ = (selector) => document.querySelector(selector);
 const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
-const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const escapeHTML = (value) =>
+  String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const button = (action, label, symbol = '', style = 'btn') =>
   `<button type="button" class="${style}" data-act="${action}">${symbol ? icon(symbol) : ''}${label}</button>`;
 const options = (labels, active) =>
@@ -14,10 +15,7 @@ const main = $('#games'),
   search = $('.search input');
 const exploreHeading = $('#heading').innerHTML;
 const dataKey = 'slophub.preview.v1';
-const state = { name: 'Player', stars: [], posts: [], remixes: [], friends: [] };
-try {
-  Object.assign(state, JSON.parse(localStorage.getItem(dataKey)));
-} catch {}
+const devices = ['Touch + keyboard', 'Keyboard + mouse'];
 const tags = {
   Arcade: '#ffda47',
   Racing: '#ffabdb',
@@ -36,7 +34,7 @@ const originals = [
     'Arcade',
     'Mochi',
     128,
-    'Hold Space or touch to climb. Let go to dive. Collect stars and dodge storm clouds.',
+    'Hold Space or touch to climb. Let go to dive. Collect stars and dodge storm clouds. Press P to pause.',
   ],
   [
     'drive',
@@ -44,7 +42,7 @@ const originals = [
     'Racing',
     'Nova',
     246,
-    'Change lanes with the arrow keys, A and D, or a tap on either side. Weave through traffic for as long as you can.',
+    'Change lanes with the arrow keys, A and D, or a tap on either side. Dodge traffic for as long as you can. Press P to pause.',
   ],
   [
     'crypt',
@@ -52,7 +50,7 @@ const originals = [
     'Action',
     'Bones',
     97,
-    'Wait for an arrow over a slime. Tap that side or use the left and right arrow keys to swing your sword.',
+    'Tap either side or press ← or → to start. When an arrow appears over a slime, strike on that side. Press P to pause.',
   ],
   [
     'pond',
@@ -137,6 +135,100 @@ const remixes = originals.flatMap((g) =>
   })),
 );
 const builtIn = [...originals, ...featured, ...remixes];
+const catalogIds = new Set(builtIn.map((g) => g.id));
+const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36);
+const list = (v) => (Array.isArray(v) ? v : []);
+const catalogList = (ids) => [...new Set(list(ids).filter((id) => catalogIds.has(id)))];
+const cleanText = (v, length) =>
+  typeof v === 'string' ? v.trim().slice(0, length).toWellFormed() : '';
+function localPost({ id, title, description, model, genre, device, url }) {
+  if (typeof id !== 'string' || !/^local-[a-z0-9-]+$/.test(id)) return null;
+  if (typeof url !== 'string' || typeof genre !== 'string') return null;
+  let link;
+  try {
+    link = new URL(url);
+  } catch {
+    return null;
+  }
+  if (link.protocol !== 'https:' || link.username || link.password) return null;
+  title = cleanText(title, 42);
+  description = cleanText(description, 300);
+  if (!title || !description || !Object.hasOwn(tags, genre) || !devices.includes(device))
+    return null;
+  return {
+    id,
+    title,
+    description,
+    genre,
+    device,
+    model: cleanText(model, 40),
+    local: true,
+    url: link.href,
+    color: colors[0],
+    art: 'art/arcade.webp',
+    stars: 0,
+  };
+}
+// Recover valid entries individually when a save is incomplete or a game has retired.
+function library(raw) {
+  let saved;
+  try {
+    saved = JSON.parse(raw);
+  } catch {}
+  const posts = list(saved?.posts).filter(Boolean).map(localPost).filter(Boolean);
+  const friends = [];
+  for (const f of list(saved?.friends)) {
+    const name = cleanText(f?.name, 22);
+    const ids = catalogList(f?.ids);
+    if (name && ids.length && typeof f.id === 'string' && /^[a-z0-9-]+$/.test(f.id))
+      friends.push({ id: f.id, name, ids });
+  }
+  const available = new Set([...catalogIds, ...posts.map((g) => g.id)]);
+  return {
+    revision: Number.isSafeInteger(saved?.revision) ? saved.revision : 0,
+    name: cleanText(saved?.name, 22) || 'Player',
+    posts,
+    friends,
+    stars: [...new Set(list(saved?.stars).filter((id) => available.has(id)))],
+    remixes: catalogList(saved?.remixes).filter((id) => remixes.some((g) => g.id === id)),
+  };
+}
+let stored = null;
+let state = library(null);
+let lastBase;
+// WebKit can deliver a storage event after the next tab's write. If both
+// started at the same revision, keep additions and removals from each.
+function reconcile(base, local, incoming) {
+  if (incoming.name === base.name) incoming.name = local.name;
+  const id = (item) => item.id ?? item;
+  for (const field of ['stars', 'remixes', 'posts', 'friends']) {
+    const before = new Set(base[field].map(id));
+    const here = new Set(local[field].map(id));
+    const there = new Set(incoming[field].map(id));
+    incoming[field] = [
+      ...local[field].filter((item) => !before.has(id(item)) && !there.has(id(item))),
+      ...incoming[field].filter((item) => !before.has(id(item)) || here.has(id(item))),
+    ];
+  }
+}
+function readLibrary() {
+  let raw;
+  try {
+    raw = localStorage.getItem(dataKey);
+  } catch {
+    return false;
+  }
+  if (raw === stored) return false;
+  const incoming = library(raw);
+  const conflict = lastBase !== undefined && raw && incoming.revision === state.revision;
+  if (conflict) reconcile(library(lastBase), state, incoming);
+  lastBase = undefined;
+  state = incoming;
+  stored = raw;
+  if (conflict) writeLibrary();
+  return true;
+}
+readLibrary();
 const game = (id) => builtIn.find((g) => g.id === id) || state.posts.find((g) => g.id === id);
 const stars = (g) => g.stars + Number(state.stars.includes(g.id));
 const author = (g) => (g.local ? state.name : g.author);
@@ -165,14 +257,23 @@ function toast(message, value) {
   clearTimeout(notifyTimer);
   notifyTimer = setTimeout(() => (node.textContent = ''), value ? 15000 : 2400);
 }
-function save() {
+function writeLibrary() {
   try {
-    localStorage.setItem(dataKey, JSON.stringify(state));
+    state.revision++;
+    const raw = JSON.stringify(state);
+    localStorage.setItem(dataKey, raw);
+    lastBase = stored;
+    stored = raw;
     return true;
   } catch {
-    toast('Storage unavailable. Changes last until you close this tab.');
+    toast('Storage unavailable. Changes last until you reload or close this tab.');
     return false;
   }
+}
+function updateLibrary(change) {
+  readLibrary();
+  const message = change();
+  if (writeLibrary() && message) toast(message);
 }
 async function copy(text) {
   try {
@@ -193,13 +294,18 @@ function card(g) {
     <div class="by">${face(g)}${escapeHTML(author(g))}</div></div>${starButton(g)}</div>
   </article>`;
 }
+function friendButton(friend, selected) {
+  const sameName = state.friends.filter((f) => f.name === friend.name);
+  const number = sameName.length > 1 ? ' · ' + (sameName.length - sameName.indexOf(friend)) : '';
+  return `<button class="btn small${selected ? ' yellow' : ''}" data-act="list-${friend.id}" aria-pressed="${selected}">${escapeHTML(friend.name)}${number}</button>`;
+}
 function resetFilters() {
   genre = platform = search.value = '';
   $('#filters').hidden = true;
   $('[data-act=filters]').setAttribute('aria-expanded', false);
   $('#filters').innerHTML =
     fields('Genre', 'genre', ['All genres', ...Object.keys(tags)]) +
-    fields('Play on', 'device', ['All devices', 'Touch + keyboard', 'Keyboard + mouse', 'Download']) +
+    fields('Play on', 'device', ['All devices', ...devices, 'Download']) +
     button('reset', 'Clear filters', '', 'btn small');
 }
 function render() {
@@ -209,6 +315,7 @@ function render() {
   const starred = view === 'stars';
   const picks = state.friends.find((f) => f.id === currentList);
   $('.hero').hidden = view !== 'explore' || searching;
+  $('#heading').setAttribute('aria-level', $('.hero').hidden ? '1' : '2');
   $('#heading').innerHTML = searching
     ? 'Search results'
     : starred
@@ -233,7 +340,7 @@ function render() {
   if (friends) {
     extra.innerHTML = `<div class="box"><h3>Swap favorites</h3><p>Star a few arcade games and copy your list as a link. Open a friend’s link to add their picks here.</p>
     <div class="row">${button('picks', 'Share my stars', 'share', 'btn purple')}${button('import', 'Add a list', 'add')}</div>
-    ${state.friends.length ? `<div class="row">${state.friends.map((f) => button('list-' + f.id, escapeHTML(f.name), '', 'btn small ' + (f === picks ? 'yellow' : ''))).join('')}${picks ? button('unlist', 'Remove list', '', 'text') : ''}</div>` : ''}</div>`;
+    ${state.friends.length ? `<div class="row">${state.friends.map((f) => friendButton(f, f === picks)).join('')}${picks ? button('unlist', 'Remove list', '', 'text') : ''}</div>` : ''}</div>`;
   }
   const source = starred
     ? state.stars.map(game)
@@ -257,6 +364,8 @@ function render() {
       : `<div class="empty"><h3>${filtered ? 'No games match that search.' : 'Your favorites go here.'}</h3>
     <p>${filtered ? 'Try another title or clear your filters.' : 'Tap the star on a game to save it on this device.'}</p>
     ${filtered ? button('reset', 'Clear search and filters') : button('explore', 'Explore games', 'gamepad', 'btn yellow')}</div>`);
+  if ($('.hero').hidden)
+    document.querySelectorAll('#shelf h3').forEach((h) => h.setAttribute('aria-level', '2'));
 }
 function navigate(next) {
   view = next;
@@ -265,7 +374,27 @@ function navigate(next) {
   render();
   window.scrollTo(0, 0);
 }
+function syncLibrary() {
+  if (!readLibrary()) return;
+  if (!state.friends.some((f) => f.id === currentList)) currentList = state.friends[0]?.id;
+  render();
+  // Updating the star in place keeps the active game and unsaved forms intact.
+  const star = panel.querySelector('[data-star]');
+  if (!star) return;
+  const g = game(star.dataset.star);
+  if (!g) return hidePanel();
+  const focused = star === document.activeElement;
+  star.outerHTML = starButton(g);
+  if (focused) panel.querySelector('[data-star]').focus({ preventScroll: true });
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === dataKey || e.key === null) syncLibrary();
+});
+window.addEventListener('pageshow', syncLibrary);
+let opener;
 function openPanel(title, body, wide = false) {
+  if (!dialog.open)
+    opener = main.contains(document.activeElement) ? document.activeElement.hash : null;
   $('#toast').textContent = '';
   dialog.classList.toggle('wide', wide);
   panel.innerHTML =
@@ -277,6 +406,12 @@ function openPanel(title, body, wide = false) {
 }
 function hidePanel() {
   dialog.close();
+  // Starring inside the dialog can replace or remove the original card.
+  if (opener) {
+    const link = main.querySelector(`a[href="${opener}"]`);
+    (link || $('nav [aria-current]')).focus({ preventScroll: true });
+    opener = null;
+  }
   $('#toast').textContent = '';
   panel.replaceChildren();
   current = null;
@@ -326,13 +461,40 @@ function openGame(g) {
     true,
   );
 }
+function fitPlayer() {
+  if (document.fullscreenElement) return;
+  const player = panel.querySelector('.stage :is(iframe, video)');
+  if (!player) return;
+  const box = player.getBoundingClientRect();
+  const bounds = dialog.getBoundingClientRect();
+  if (box.top < bounds.top + 8 || box.bottom > bounds.bottom - 8)
+    dialog.scrollTop += (box.top + box.bottom - bounds.top - bounds.bottom) / 2;
+}
+window.addEventListener('resize', fitPlayer);
+function focusGame(frame) {
+  frame.focus({ preventScroll: true });
+  frame.contentDocument?.querySelector('canvas')?.focus({ preventScroll: true });
+}
+document.addEventListener('fullscreenchange', () => {
+  const frame = panel.querySelector('iframe');
+  if (frame) focusGame(frame);
+  fitPlayer();
+});
 function launch() {
   const g = current;
   $('.stage').innerHTML =
     `<iframe title="${g.title}" src="play/${g.base}.html?mode=${g.mode}" allow="fullscreen"></iframe>`;
   const frame = $('iframe');
   frame.addEventListener('load', () => {
-    frame.focus();
+    if (!frame.isConnected) return;
+    if (!frame.contentDocument?.querySelector('canvas')) {
+      frame.parentElement.innerHTML = button('launch', 'Retry game', 'play', 'btn yellow');
+      $('[data-act=expand]')?.remove();
+      toast('The game couldn’t load. Try again.');
+      return;
+    }
+    focusGame(frame);
+    fitPlayer();
     frame.contentDocument.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !document.fullscreenElement) hidePanel();
     });
@@ -356,6 +518,10 @@ function remix(base) {
   ${button('try-' + base, 'Back to original', '', 'text')}`,
   );
 }
+let postFields = {};
+dialog.addEventListener('input', (e) => {
+  if (e.target.form?.id === 'post') postFields = Object.fromEntries(new FormData(e.target.form));
+});
 function post() {
   openPanel(
     'Post a game',
@@ -365,10 +531,12 @@ function post() {
   <label class="field">Game URL<input name="link" type="url" required maxlength="600" placeholder="https://…" pattern="https://.+"></label>
   <label class="field">How to play<textarea name="description" required maxlength="300" rows="2"></textarea></label>
   ${fields('Genre', 'genre', Object.keys(tags))}
-  ${fields('Controls', 'device', ['Touch + keyboard', 'Keyboard + mouse'])}
+  ${fields('Controls', 'device', devices)}
   <label class="field">AI used<input name="model" maxlength="40" placeholder="Claude, ChatGPT, …"></label>
   <button class="btn purple">Preview post</button></form>`,
   );
+  for (const [name, value] of Object.entries(postFields))
+    $('#post').elements.namedItem(name).value = value;
 }
 function friendLink(link) {
   try {
@@ -382,8 +550,8 @@ function friendLink(link) {
     )
       return null;
     const [, who, selection] = url.hash.split('/');
-    const name = decodeURIComponent(who).trim().slice(0, 22);
-    const ids = [...new Set(selection.split(',').filter((id) => builtIn.some((g) => g.id === id)))];
+    const name = cleanText(decodeURIComponent(who), 22);
+    const ids = catalogList(selection.split(','));
     return name && ids.length ? { name, ids } : null;
   } catch {
     return null;
@@ -404,7 +572,7 @@ function route() {
     const g = remixes.find((item) => item.id === id);
     if (g && encoded) {
       try {
-        const note = decodeURIComponent(encoded).slice(0, 200);
+        const note = decodeURIComponent(encoded).slice(0, 200).toWellFormed();
         review = { id, note };
         return openGame(g);
       } catch {
@@ -433,6 +601,7 @@ function act(action) {
   if (action.startsWith('list-')) {
     currentList = action.slice(5);
     render();
+    $(`[data-act="${action}"]`)?.focus({ preventScroll: true });
     return;
   }
   switch (action) {
@@ -450,6 +619,7 @@ function act(action) {
     case 'reset':
       resetFilters();
       render();
+      $('[data-act=filters]').focus();
       break;
     case 'surprise': {
       const pool = originals.filter((g) => g.base !== current?.base);
@@ -460,14 +630,16 @@ function act(action) {
     case 'launch':
       launch();
       break;
-    case 'expand':
-      $('iframe')
-        .requestFullscreen()
-        .catch(() => toast('Fullscreen isn’t available here.'));
+    case 'expand': {
+      const frame = $('iframe');
+      focusGame(frame);
+      frame.requestFullscreen().catch(() => toast('Fullscreen isn’t available here.'));
       break;
+    }
     case 'clip':
       $('.stage').innerHTML =
         `<video controls autoplay playsinline muted src="${current.clip}"></video>`;
+      fitPlayer();
       $('[data-act=clip]').outerHTML = button('try-' + current.id, 'Back to game', 'gamepad');
       break;
     case 'copy':
@@ -487,11 +659,13 @@ function act(action) {
     case 'adopt':
     case 'publish': {
       const id = action === 'adopt' ? current.id : $('#version').value;
-      state.remixes = [id, ...state.remixes.filter((x) => x !== id)];
       hidePanel();
-      sort = 'new';
-      navigate('explore');
-      if (save()) toast('Remix posted on this device');
+      updateLibrary(() => {
+        state.remixes = [id, ...state.remixes.filter((x) => x !== id)];
+        sort = 'new';
+        navigate('explore');
+        return 'Remix posted on this device';
+      });
       break;
     }
     case 'post':
@@ -517,26 +691,30 @@ function act(action) {
       break;
     case 'edit':
       post();
-      for (const [name, value] of Object.entries({ ...draft, link: draft.url })) {
-        const field = $('#post').elements.namedItem(name);
-        if (field) field.value = value;
-      }
       break;
-    case 'confirm':
-      state.posts.unshift(draft);
+    case 'confirm': {
+      const post = draft;
       draft = null;
+      postFields = {};
       hidePanel();
-      sort = 'new';
-      navigate('explore');
-      if (save()) toast('Posted to your arcade on this device');
+      updateLibrary(() => {
+        state.posts.unshift(post);
+        sort = 'new';
+        navigate('explore');
+        return 'Posted to your arcade on this device';
+      });
       break;
-    case 'remove':
-      state.posts = state.posts.filter((p) => p !== current);
-      state.stars = state.stars.filter((id) => id !== current.id);
+    }
+    case 'remove': {
+      const removed = current.id;
       hidePanel();
-      save();
-      render();
+      updateLibrary(() => {
+        state.posts = state.posts.filter((p) => p.id !== removed);
+        state.stars = state.stars.filter((id) => id !== removed);
+        render();
+      });
       break;
+    }
     case 'profile':
       openPanel(
         'Your profile',
@@ -558,7 +736,7 @@ function act(action) {
       );
       break;
     case 'picks': {
-      const ids = state.stars.filter((id) => builtIn.some((g) => g.id === id));
+      const ids = catalogList(state.stars);
       if (!ids.length)
         return openPanel(
           'Star a game first',
@@ -578,7 +756,7 @@ function act(action) {
           '#list/' +
           encodeURIComponent(state.name) +
           '/' +
-          state.stars.filter((id) => builtIn.some((g) => g.id === id)).join(','),
+          catalogList(state.stars).join(','),
       );
       break;
     case 'import':
@@ -587,32 +765,45 @@ function act(action) {
         `<form id="import"><label class="field">Paste their SlopHub link<input type="url" name="link" required maxlength="1200"></label><button class="btn purple">View list</button></form>`,
       );
       break;
-    case 'accept':
-      state.friends = [
-        { ...pendingList, id: Date.now().toString(36) },
-        ...state.friends.filter(
-          (f) => f.name !== pendingList.name || String(f.ids) !== String(pendingList.ids),
-        ),
-      ];
+    case 'accept': {
+      const picks = pendingList;
       hidePanel();
-      save();
-      navigate('friends');
+      updateLibrary(() => {
+        state.friends = [
+          { ...picks, id: newId() },
+          ...state.friends.filter(
+            (f) => f.name !== picks.name || String(f.ids) !== String(picks.ids),
+          ),
+        ];
+        navigate('friends');
+      });
       break;
-    case 'unlist':
-      state.friends = state.friends.filter((f) => f.id !== currentList);
-      save();
-      navigate('friends');
+    }
+    case 'unlist': {
+      const removed = currentList;
+      updateLibrary(() => {
+        state.friends = state.friends.filter((f) => f.id !== removed);
+        navigate('friends');
+      });
       break;
+    }
     default:
       if (action.startsWith('forget-')) {
-        state.remixes = state.remixes.filter((id) => id !== action.slice(7));
-        save();
-        render();
-        act('profile');
+        updateLibrary(() => {
+          state.remixes = state.remixes.filter((id) => id !== action.slice(7));
+          render();
+          if ($('#profile')) act('profile');
+        });
       }
   }
 }
 document.addEventListener('click', (e) => {
+  // Changing the speed within a dialog shouldn't stack another game on Back.
+  const variant = e.target.closest('dialog details a[href^="#play/"]');
+  if (variant && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    return showGame(variant.hash.slice(6));
+  }
   const b = e.target.closest('button');
   if (!b) return;
   const { view: next, act: action, sort: order, star } = b.dataset;
@@ -623,14 +814,21 @@ document.addEventListener('click', (e) => {
     render();
   }
   if (star) {
-    const adding = !state.stars.includes(star);
-    state.stars = adding ? [star, ...state.stars] : state.stars.filter((id) => id !== star);
     const inDialog = dialog.contains(b);
-    if (inDialog) b.outerHTML = starButton(game(star));
-    render();
-    const focus = (inDialog ? panel : main).querySelector('[data-star="' + star + '"]');
-    (focus || $('[data-view=stars]')).focus({ preventScroll: true });
-    if (save()) toast(adding ? 'Saved to Starred' : 'Removed from Starred');
+    const adding = b.getAttribute('aria-pressed') === 'false';
+    updateLibrary(() => {
+      const g = game(star);
+      if (!g) return hidePanel();
+      state.stars = state.stars.filter((id) => id !== star);
+      if (adding) state.stars.unshift(star);
+      const selector = '[data-star="' + star + '"]';
+      const active = panel.querySelector(selector);
+      if (active) active.outerHTML = starButton(g);
+      render();
+      const focus = (inDialog ? panel : main).querySelector(selector);
+      (focus || $('[data-view=stars]')).focus({ preventScroll: true });
+      return adding ? 'Saved to Starred' : 'Removed from Starred';
+    });
   }
 });
 dialog.addEventListener('cancel', (e) => {
@@ -646,10 +844,12 @@ dialog.addEventListener('submit', (e) => {
   const values = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()]));
   if (form.id === 'profile') {
     if (!values.name) return toast('Enter a nickname.');
-    state.name = values.name;
     hidePanel();
-    render();
-    if (save()) toast('Profile saved');
+    updateLibrary(() => {
+      state.name = values.name;
+      render();
+      return 'Profile saved';
+    });
   }
   if (form.id === 'import') {
     const list = friendLink(values.link);
@@ -657,29 +857,15 @@ dialog.addEventListener('submit', (e) => {
     else toast('Paste a SlopHub list link from this site.');
   }
   if (form.id === 'post') {
-    let url;
-    try {
-      url = new URL(values.link);
-    } catch {
-      return toast('Check the game URL.');
-    }
-    if (url.protocol !== 'https:' || url.username || url.password)
-      return toast('Use an HTTPS link without login details.');
     if (!values.title || !values.description) return toast('Add a title and instructions.');
-    draft = {
-      ...values,
-      id: 'local-' + Date.now().toString(36),
-      local: true,
-      color: colors[0],
-      url: url.href,
-      art: 'art/arcade.webp',
-      stars: 0,
-    };
+    postFields = Object.fromEntries(new FormData(form));
+    draft = localPost({ ...values, id: 'local-' + newId(), url: values.link });
+    if (!draft) return toast('Use an HTTPS link without login details.');
     openPanel(
       'Review your post',
       `<h3>${escapeHTML(draft.title)}</h3><p>${escapeHTML(draft.description)}</p>
     <p>${draft.genre} · ${draft.device}</p>
-    <a class="btn yellow" href="${escapeHTML(url.href)}" target="_blank" rel="noopener noreferrer">Test on ${escapeHTML(url.host)} ${icon('out')}</a>
+    <a class="btn yellow" href="${escapeHTML(draft.url)}" target="_blank" rel="noopener noreferrer">Test on ${escapeHTML(new URL(draft.url).host)} ${icon('out')}</a>
     <p>This adds a link to your arcade on this device only.</p>
     <div class="row">${button('edit', 'Edit')}${button('confirm', 'Post to my arcade', 'add', 'btn purple')}</div>`,
     );

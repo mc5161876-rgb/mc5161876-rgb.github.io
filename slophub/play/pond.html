@@ -46,7 +46,7 @@
       water = 156,
       ink = '#13394b';
     let t = 0,
-      best = 0,
+      best = highScore(),
       score,
       pads,
       phase,
@@ -58,9 +58,14 @@
       splash,
       bonus,
       input;
-    try {
-      best = Number(localStorage.getItem(key)) || 0;
-    } catch {}
+    function highScore(score = 0) {
+      try {
+        const saved = Number(localStorage.getItem(key));
+        if (Number.isSafeInteger(saved) && saved >= score) return saved;
+        if (score > 0) localStorage.setItem(key, score);
+      } catch {}
+      return score;
+    }
     const rect = (x, y, w, h, col) => {
       c.fillStyle = col;
       c.fillRect(Math.round(x), Math.round(y), w, h);
@@ -239,7 +244,7 @@
     };
     canvas.onpointerup = (e) => release(e.pointerId);
     canvas.onpointercancel = cancel;
-    window.onblur = cancel;
+    window.addEventListener('blur', cancel, true);
     window.onkeydown = (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
@@ -269,12 +274,7 @@
             addPad();
             bonus = miss < 7 ? 1 : 0;
             score += bonus ? 2 : 1;
-            if (score > best) {
-              best = score;
-              try {
-                localStorage.setItem(key, best);
-              } catch {}
-            }
+            if (score > best) best = highScore(score);
           }
         }
       } else if (phase === 'pan') {
